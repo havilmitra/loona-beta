@@ -10,5 +10,5 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/web-dist ./web-dist
 COPY *.mjs package.json ./
-ENV NODE_ENV=production LOONA_DATA=/data LOONA_AI=gemini LOONA_BETA=1 LOONA_BETA_MANUAL_MAIL=1 LOONA_PREMIUM_TEST=0
+ENV NODE_ENV=production LOONA_DATA=/data LOONA_AI=auto LOONA_BETA=1 LOONA_BETA_MANUAL_MAIL=1 LOONA_PREMIUM_TEST=0
 CMD ["node","server.mjs"]

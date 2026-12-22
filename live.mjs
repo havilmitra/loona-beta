@@ -1,5 +1,5 @@
 import { timing, timingPrompt, checkedTiming } from "./timing.mjs";
-import { hosted, geminiSession, model as geminiModel } from "./gemini.mjs";
+import { hosted, sessionFor, model } from "./provider.mjs";
 import {
   chartFocus,
   contextFor,
@@ -293,7 +293,7 @@ export function installAI(app, plans, qaLog) {
             return cache.get(cacheKey);
           let sequence, session;
           try {
-            if (hosted) session = geminiSession(rules, history);
+            if (hosted) session = sessionFor(rules, history);
             else {
               engine ??= load().catch((e) => {
                 failed = true;
@@ -425,7 +425,7 @@ export function installAI(app, plans, qaLog) {
                 req.account.id,
                 extra.at(-1).content.trim().slice(0, 1000),
                 answer,
-                hosted ? geminiModel : "Qwen3-4B-Instruct-2507",
+                model,
                 started,
               );
             } catch {

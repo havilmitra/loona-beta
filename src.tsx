@@ -2350,7 +2350,12 @@ async function request(path: string, body?: any) {
   }
   return payload;
 }
-function PreviewInfo() {
+function aiName(provider: string) {
+  return provider === "claude" ? "Anthropic (Claude Sonnet)" :
+    provider === "gemini" ? "Google Gemini" :
+    provider === "local" ? "Loona’s local model" : "The configured AI provider";
+}
+function PreviewInfo({ provider }) {
   return (
     <details className="previewInfo">
       <summary>Privacy &amp; terms</summary>
@@ -2378,8 +2383,7 @@ function PreviewInfo() {
         server operator can access it.
       </p>
       <p>
-        Loona calculates charts on the server. When Google Gemini is enabled,
-        Google receives calculated placements, sky context and, for chat, your
+        Loona calculates charts on the server. {aiName(provider)} receives calculated placements, sky context and, for chat, your
         question, recent exchanges and relevant older messages. Partner readings
         include the other person’s signs and relationship type. Loona excludes
         account emails, raw birth details and journal entries from AI requests
@@ -2415,7 +2419,7 @@ function PreviewInfo() {
 
 const adminRoute = location.pathname.replace(/\/$/, "") === "/admin";
 function WebAuth({ login }) {
-  const [access, configure] = useState({ beta: true, email: false, gemini: false });
+  const [access, configure] = useState({ beta: true, email: false, provider: "" });
   const [invite, setInvite] = useState("");
   useEffect(() => {
     request("access")
@@ -2737,15 +2741,19 @@ function WebAuth({ login }) {
           <small>
             Private beta · Use a unique password. Your profile, partner details
             and chats are saved on this server.
-            {access.gemini && " Google Gemini processes chart placements, partner signs and relevant chat messages for readings. Avoid sensitive details."}
+            {" "}{aiName(access.provider)} processes chart placements, partner signs and relevant chat messages for readings. Avoid sensitive details.
           </small>
-          <PreviewInfo />
+          <PreviewInfo provider={access.provider} />
         </>
       )}
     </div>
   );
 }
 function AccountSettings({ account, close, finish }) {
+  const [provider, setProvider] = useState("");
+  useEffect(() => {
+    request("access").then(v => setProvider(v.provider)).catch(() => {});
+  }, []);
   const [action, choose] = useState(""),
     [error, msg] = useState(""),
     [busy, wait] = useState(false);
@@ -2771,7 +2779,7 @@ function AccountSettings({ account, close, finish }) {
           <button className="text-red-800" onClick={() => choose("delete")}>
             Delete account
           </button>
-          <PreviewInfo />
+          <PreviewInfo provider={provider} />
         </div>
       ) : (
         <>

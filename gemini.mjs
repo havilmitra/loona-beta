@@ -1,18 +1,5 @@
-export const hosted = process.env.LOONA_AI === "gemini";
 export const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const key = process.env.GEMINI_API_KEY?.trim();
-if (hosted && (!key || !/^gemini-[a-z0-9.-]+$/.test(model)))
-  throw Error("Set GEMINI_API_KEY and a valid GEMINI_MODEL on the server.");
-if (
-  process.env.RAILWAY_PROJECT_ID &&
-  (!hosted ||
-    !process.env.RAILWAY_VOLUME_MOUNT_PATH ||
-    process.env.LOONA_DATA !== process.env.RAILWAY_VOLUME_MOUNT_PATH)
-)
-  throw Error(
-    "Railway needs Gemini and a persistent volume mounted at LOONA_DATA.",
-  );
-
 const turn = (role, text) => ({ role, parts: [{ text }] });
 export function geminiSession(rules, history) {
   const contents = history.map((m) =>

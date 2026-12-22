@@ -1,18 +1,18 @@
 # Loona on Railway
 
-This package uses Node 24, Express, SQLite and Google Gemini. It starts a fresh beta. It contains no private preview accounts, keys, local model weights or chat history.
+This package uses Node 24, Express, SQLite and Claude Sonnet. It starts a fresh beta. It contains no private preview accounts, keys, local model weights or chat history.
 
 ## 1. Set up accounts
 
-Sign in to [Railway](https://railway.com/) and [Google AI Studio](https://aistudio.google.com/apikey). Create a dedicated Gemini API key, restrict it to the Gemini API and keep it in the service’s secret variables. Review pricing, data terms and account limits before using tester data. Use fictional profiles until privacy and response quality are checked. A paid Gemini project is preferable for real tester data. Set usage alerts on both platforms. Alerts alone do not cap charges.
+Sign in to [Railway](https://railway.com/) and the [Anthropic Console](https://platform.claude.com/settings/keys). Create a dedicated API key with billing enabled. Set a workspace spending limit and review privacy terms before inviting testers. Never commit credentials.
 
 ## 2. Create the service
 
 1. Unzip Loona-Railway.zip into a new folder. Upload its contents to the root of a new private GitHub repository. Check that Dockerfile, package.json, railway.json and public/ are at the repository root. Keep credentials out of Git.
 2. Create an empty Railway project and an empty service named loona. Choose a US region near testers. Attach a persistent volume at **/data** before the first successful deployment. Keep one replica and disable sleep for scheduled reminders.
-3. In the service Variables tab add **GEMINI_API_KEY** as a secret. Optionally set **GEMINI_MODEL** to an available Gemini text model supporting streamGenerateContent. The default is gemini-3.5-flash-lite. The Dockerfile already sets invite-only access, manual email, Gemini and /data. Leave PORT and Railway’s volume metadata to Railway. Never use a VITE_ prefix for secrets.
+3. Add **ANTHROPIC_API_KEY** as a server secret and set **LOONA_AI=claude** in Railway Variables. Keep the existing /data volume. The Docker default auto selects Sonnet whenever the key is present, preserving existing Gemini deployments until migration. Explicit claude mode requires the key. All tiers use the same provider. Failed Claude requests never retry on another provider.
 4. Connect the repository in the service’s source settings and deploy. Use the included Dockerfile. If starting directly from GitHub, the app will refuse to start until the key and volume are configured. Redeploy after adding them.
-5. In Networking select Generate Domain. Use the app's PORT if asked. Open /api/access on the generated HTTPS address. Expect beta and gemini to be true and email to be false. This checks configuration only. A successful reading is the live AI test.
+5. Open /api/access on the generated HTTPS domain. Expect provider claude and model claude-sonnet-5-6. This verifies configuration only. Test a fictional profile and check the model in the admin Q&A log before removing the old Gemini key.
 
 ## 3. Create the first admin
 
@@ -39,7 +39,7 @@ Reload /admin. Keep console access restricted. Enable scheduled volume backups a
 
 ## Development
 
-Run npm ci --ignore-scripts, npm run web and npm test. The tests use simulated provider responses. For a local Gemini run set LOONA_AI=gemini, GEMINI_API_KEY and a temporary LOONA_DATA directory before npm start. Keep all keys out of logs and screenshots.
+Run npm ci --ignore-scripts, npm run web and npm test. The tests use simulated provider responses. For a local Sonnet run set LOONA_AI=claude, ANTHROPIC_API_KEY and a temporary LOONA_DATA directory before npm start. Keep all keys out of logs and screenshots.
 
 ## Beta Q&A review
 

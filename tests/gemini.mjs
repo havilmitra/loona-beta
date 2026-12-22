@@ -4,6 +4,7 @@ import express from "express";
 import { DatabaseSync } from "node:sqlite";
 import { once } from "node:events";
 import { createPlans } from "../premium.mjs";
+delete process.env.ANTHROPIC_API_KEY;
 process.env.LOONA_AI = "gemini";
 process.env.GEMINI_API_KEY = "fake-test-key";
 delete process.env.RAILWAY_PROJECT_ID;

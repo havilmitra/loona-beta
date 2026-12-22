@@ -1,5 +1,5 @@
 import { createQaLog } from "./qa-log.mjs";
-import { hosted } from "./gemini.mjs";
+import { provider, model } from "./provider.mjs";
 import { betaAccess, inviteError } from "./beta.mjs";
 import { match, outlook } from "./astro.mjs";
 import { DateTime, IANAZone } from "luxon";
@@ -103,7 +103,7 @@ const qaLog = beta ? createQaLog(db) : null;
 if (qaLog) setInterval(qaLog.prune, 3600000).unref();
 beta?.install(app, qaLog);
 app.get("/api/access", (_req, res) =>
-  res.json({ beta: !!beta, email: !!enabled, gemini: hosted }),
+  res.json({ beta: !!beta, email: !!enabled, provider, model, gemini: provider === "gemini" }),
 );
 function state(a) {
   return a
