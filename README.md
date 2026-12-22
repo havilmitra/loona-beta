@@ -16,7 +16,9 @@ Sign in to [Railway](https://railway.com/) and [Google AI Studio](https://aistud
 
 ## 3. Create the first admin
 
-Open a shell inside the running service using Railway SSH. With the [Railway CLI](https://docs.railway.com/guides/cli), run railway login, railway link and railway ssh --service loona from the project folder, selecting the correct project and environment. Run the following inside the remote container, replacing the sample address with your own.
+On a fresh database, add a private Railway service variable named `LOONA_FIRST_ADMIN`. Its value is your email address, a colon and a password-manager-generated random code of 32 letters and digits. Use no spaces. Keep it out of Git, chat and screenshots. Deploy and sign up within 24 hours with that email and only the code portion in the Invite code field. Choose a different account password and complete the birth form. Visit /admin, then delete the variable and deploy again. This cannot promote an existing account. To replace an expired code before the first signup, change the variable to a fresh random code and redeploy.
+
+Alternatively, use the CLI. Open a shell inside the running service using Railway SSH. With the [Railway CLI](https://docs.railway.com/guides/cli), run railway login, railway link and railway ssh --service loona from the project folder, selecting the correct project and environment. Run the following inside the remote container, replacing the sample address with your own.
 
     cd /app
     node beta-admin.mjs invite owner@example.org

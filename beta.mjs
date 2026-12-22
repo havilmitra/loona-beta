@@ -6,10 +6,22 @@ const clean = (email) =>
   typeof email === "string" ? email.trim().toLowerCase() : "";
 export const inviteError =
   "Check your invited email and code. The invite may have expired or already been used.";
-export function betaAccess(db) {
+export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
   db.exec(`CREATE TABLE IF NOT EXISTS betaInvites(email TEXT PRIMARY KEY, digest TEXT NOT NULL, expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS betaMembers(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, owner INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,joined INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS betaFeedback(id INTEGER PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, message TEXT NOT NULL,created INTEGER NOT NULL);`);
+  // This secret can authorize one new signup on a fresh database only.
+  db.exec("CREATE TABLE IF NOT EXISTS firstAdminSetup(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)");
+  const parsed = /^([^\s@:]+@[^\s@:]+\.[^\s@:]+):([A-Za-z0-9]{24,64})$/.exec(setup?.trim() || "");
+  const fingerprint = (mail, code) => hash(JSON.stringify([clean(mail), code]));
+  const setupDigest = parsed && fingerprint(parsed[1], parsed[2]);
+  if (setup && !parsed) console.warn("Invalid LOONA_FIRST_ADMIN format. Expected email:randomCode (24–64 letters or digits).");
+  if (setupDigest) {
+    db.prepare(`INSERT INTO firstAdminSetup(id,digest,expires)
+      SELECT 1,?,? WHERE NOT EXISTS(SELECT 1 FROM accounts)
+      ON CONFLICT(id) DO UPDATE SET digest=excluded.digest,expires=excluded.expires
+      WHERE used=0 AND digest<>excluded.digest`).run(setupDigest,Date.now()+86400000);
+  }
   const member = (id) =>
     db
       .prepare("SELECT owner FROM betaMembers WHERE account=? AND active=1")
@@ -35,6 +47,13 @@ export function betaAccess(db) {
   }
   function check(email, code, consume = false) {
     if (typeof code !== "string" || code.length > 64) return false;
+    if (setupDigest && fingerprint(email,code.trim()) === setupDigest) {
+      const where = " WHERE id=1 AND used=0 AND digest=? AND expires>? AND NOT EXISTS(SELECT 1 FROM accounts)";
+      const valid = consume
+        ? db.prepare("UPDATE firstAdminSetup SET used=1" + where).run(setupDigest, Date.now()).changes === 1
+        : !!db.prepare("SELECT 1 FROM firstAdminSetup" + where).get(setupDigest, Date.now());
+      return valid && "first-admin";
+    }
     const args = [
       clean(email),
       hash(code.replace(/[\s-]/g, "").toUpperCase()),

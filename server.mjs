@@ -205,7 +205,8 @@ app.post(
     if (signup) {
       db.exec("BEGIN IMMEDIATE");
       try {
-        if (beta && !beta.check(email, req.body.invite, true)) {
+        const grant = beta?.check(email, req.body.invite, true);
+        if (beta && !grant) {
           db.exec("ROLLBACK");
           return res.status(403).json({ error: inviteError });
         }
@@ -238,8 +239,9 @@ app.post(
         }
         a = find.get(email);
         if (beta)
-          db.prepare("INSERT INTO betaMembers(account,joined) VALUES(?,?)").run(
+          db.prepare("INSERT INTO betaMembers(account,owner,joined) VALUES(?,?,?)").run(
             a.id,
+            Number(grant === "first-admin"),
             Date.now(),
           );
         db.exec("COMMIT");

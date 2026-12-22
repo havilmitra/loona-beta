@@ -9,11 +9,13 @@ import { randomUUID } from "node:crypto";
 mkdirSync("scratch", { recursive: true });
 const dir = mkdtempSync("scratch/beta-"),
   url = "http://localhost:3079";
+const setupCode = randomUUID().replaceAll("-", "");
 const server = spawn(process.execPath, ["server.mjs"], {
   env: {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
     PORT: "3079",
+    LOONA_FIRST_ADMIN: "owner@example.org:" + setupCode,
     NODE_ENV: "production",
     LOONA_BETA: "1",
     LOONA_BETA_MANUAL_MAIL: "1",
@@ -58,15 +60,20 @@ try {
     });
   const signup = (email, invite, profile) =>
     post(t, "signup", { email, password, profile, invite });
+  assert.equal((await signup("wrong@example.org", setupCode, profile)).status(),403);
+  assert.equal((await signup(mail, setupCode.slice(1), profile)).status(),403);
+  assert.equal((await signup(mail, setupCode, null)).status(),400);
   const owner = await post(a, "signup", {
     email: mail,
     password,
     profile,
-    invite: invites.issue(mail).code,
+    invite: setupCode,
   });
   assert.equal(owner.status(), 200);
   const { id } = await owner.json();
-  db.prepare("UPDATE betaMembers SET owner=1 WHERE account=?").run(id);
+  assert.equal(invites.member(id).owner,1);
+  assert.equal((await signup(mail, setupCode, profile)).status(),403);
+  assert.equal(betaAccess(db,"other@example.org:"+setupCode).check("other@example.org",setupCode),false);
   await a.goto(url + "/admin");
   await a.getByText("Beta admin", { exact: true }).waitFor();
   const email = "tester@example.org";
