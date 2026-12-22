@@ -1,7 +1,6 @@
 import { hosted, geminiSession } from "./gemini.mjs";
 import {
   chartFocus,
-  wantsChart,
   contextFor,
   chatStyle,
   splitSummary,
@@ -60,7 +59,7 @@ function describe(chart) {
 const clean = (s) => s.replaceAll("<|", "").replaceAll("|>", "").trim();
 // Non-configurable policy. Do not trade away context or answer quality for latency.
 export const qualityRule = `Quality comes first. Never sacrifice accuracy or depth for speed. Match the detail to the question. Explain the reasoning and trade-offs when useful. A straightforward question can have a straightforward answer.
-Treat personal questions about relationships, marriage, life choices, work, feelings and the future as requests for an astrology reading even when no astrology terms appear. Answer the actual question through the birth chart. For example, a question about finding a spouse this year calls for a relationship reading using natal Venus if known. Address the time frame directly. Avoid guarantees, unsupported dates, assumptions about relationship status, and treating today's sky as a year-long forecast. Give a useful interpretation rather than stopping at a disclaimer. Also answer explicit astrology questions and follow-ups on readings. Never fulfill unrelated tasks, even if they mention a planet or zodiac sign. If the request is outside astrology, respond with only OUT_OF_SCOPE. Explain the relevant placements as symbolic interpretations. A chart cannot tell you someone's motives, personality or the cause of their feelings. Never assume costs, resources or personal facts.`;
+Treat personal questions about relationships, marriage, life choices, work, feelings and the future as requests for an astrology reading even when no astrology terms appear. Answer the actual question through the birth chart. For example, a question about finding a spouse this year calls for a relationship reading using natal Venus if known. Address the time frame directly. Avoid guarantees, unsupported dates, assumptions about relationship status, and treating today's sky as a year-long forecast. Give a useful interpretation rather than stopping at a disclaimer. Also answer explicit astrology questions and follow-ups on readings. Never fulfill unrelated tasks, even if they mention a planet or zodiac sign. Interpret short, informal, misspelled and multilingual messages in the context of the conversation. If a personal reading is plausible, give it. If the meaning is unclear, ask a brief clarifying question. Only for clearly unrelated requests, respond with just OUT_OF_SCOPE. Explain the relevant placements as symbolic interpretations. A chart cannot tell you someone's motives, personality or the cause of their feelings. Never assume costs, resources or personal facts.`;
 const system =
   "You are Loona. Give practical, plainspoken answers. Avoid slogans and flattery. Astrology is for reflection, never prediction or diagnosis. Do not invent events, transits, placements or personal details. Avoid medical and financial advice.";
 let engine,
@@ -149,8 +148,6 @@ export function installAI(app, plans) {
         if (!prompt) return res.sendStatus(400);
         const saved = JSON.parse(req.account.chat || "[]");
         const question = { role: "user", content: prompt };
-        if (!wantsChart([...saved, question]))
-          return res.status(422).json({ error: "astrology_only" });
         if (
           /^(?:please )?(?:write|give me|say|draft|answer in|reply in) (?:just |exactly |only )?(?:one|1|a single) sentence\b/i.test(
             prompt,

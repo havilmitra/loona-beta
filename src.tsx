@@ -1,6 +1,6 @@
 import { BetaPanel } from "./Beta";
 import { expandReading } from "./reading.mjs";
-import { chartFocus, scopeNotice, wantsChart } from "./conversation.mjs";
+import { chartFocus, scopeNotice } from "./conversation.mjs";
 import { usePlan, Plans, Balance, ProBadge, ProAccess } from "./Plans";
 import { NotificationSettings, ForecastNotice } from "./Notifications";
 import { LunarDisc, WeekStrip, useMobileViewport } from "./Mobile";
@@ -875,20 +875,6 @@ function CosmicStatus() {
   );
 }
 
-// Only pause likely typing slips. Let ambiguous follow-ups through.
-function likelySlip(text: string, followUp: boolean) {
-  const value = text.trim().toLowerCase();
-  return (
-    !/[\p{L}\p{N}]/u.test(value) ||
-    (!followUp && /^[a-z0-9]$/i.test(value)) ||
-    /^(?:hi|hello|hey|thanks|thank you|oops|sorry|never ?mind|test(?:ing)?\d*|wrong chat|ignore (?:this|that)|sent by mistake|typo)[.!? ]*$/i.test(
-      value,
-    ) ||
-    /^(?:(?:asdf|qwert|zxcv|hjkl)[a-z]*|([a-z])\1{3,})[.!?]*$/i.test(value) ||
-    /^[bcdfghjklmnpqrstvwxz]{4,}[.!?]*$/i.test(value)
-  );
-}
-type PendingQuestion = { text: string; deadline: number };
 function ChatAnswer({ person, messages, index }) {
   const [expanded, toggle] = useState(false);
   const id = React.useId();
@@ -951,36 +937,12 @@ function Chat({
     [available, status] = useState<boolean | null>(null);
   const [issue, report] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
-  const [pending, queue] = useState<PendingQuestion | null>(null);
-  const current = useRef<PendingQuestion | null>(null);
-  const [seconds, count] = useState(5);
-  const [restored, restore] = useState(false);
-  function decide(item: PendingQuestion, answer: boolean) {
-    if (current.current !== item) return;
-    current.current = null;
-    queue(null);
-    if (answer) void submitQuestion(item.text);
-    else {
-      type(item.text);
-      restore(true);
-      requestAnimationFrame(() => composer.current?.focus());
-    }
-  }
-  useEffect(() => {
-    if (!pending) return;
-    const timer = window.setInterval(() => {
-      const left = Math.ceil((pending.deadline - performance.now()) / 1000);
-      if (left <= 0) decide(pending, false);
-      else count(left);
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [pending]);
   React.useLayoutEffect(() => {
     const el = composer.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = Math.min(el.scrollHeight, 120) + "px";
-  }, [input, active, pending]);
+  }, [input, active]);
   useEffect(() => {
     onBusy?.(busy);
   }, [busy]);
@@ -993,7 +955,6 @@ function Chat({
     return () => controller.current?.abort();
   }, []);
   const lastQuestion = useRef<HTMLElement>(null);
-  const reviewReply = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!web) sessionStorage.chat = JSON.stringify(messages);
   }, [messages]);
@@ -1001,42 +962,15 @@ function Chat({
     // Scroll once for each new question, so longer responses stay readable while streaming.
     if (!active) return;
     const frame = requestAnimationFrame(() => {
-      if (pending)
-        reviewReply.current?.scrollIntoView({
-          block: "center",
-          behavior: "instant",
-        });
-      else lastQuestion.current?.scrollIntoView({ block: "start" });
+      lastQuestion.current?.scrollIntoView({ block: "start" });
     });
     return () => cancelAnimationFrame(frame);
   }, [
     active,
-    pending,
     messages.at(-1)?.role === "user" ? messages.at(-1) : messages.at(-2),
   ]);
-  function send(t: string) {
-    if (!t.trim() || busy || current.current) return;
-    restore(false);
-    if (!web || guest || !likelySlip(t, messages.length > 0))
-      return submitQuestion(t);
-    if (plan?.current?.total === 0) return plan.open();
-    const item = {
-      text: t,
-      deadline: performance.now() + 5000,
-    };
-    current.current = item;
-    composer.current?.blur();
-    report("");
-    count(5);
-    type("");
-    queue(item);
-  }
-  async function submitQuestion(t: string) {
-    if (!wantsChart([...messages, { role: "user", content: t }])) {
-      type(t);
-      report(scopeNotice);
-      return;
-    }
+  async function send(t: string) {
+    if (!t.trim() || busy) return;
     if (plan?.current?.total === 0) {
       type(t);
       plan.open();
@@ -1146,7 +1080,7 @@ function Chat({
       {web && !guest && messages.length > 0 && (
         <button
           className="link mt-3"
-          disabled={busy || !!pending}
+          disabled={busy}
           onClick={async () => {
             if (
               confirm("Delete your saved chat history?") &&
@@ -1158,7 +1092,7 @@ function Chat({
           Clear chat history
         </button>
       )}
-      {!messages.length && !pending && (
+      {!messages.length && (
         <div className="welcome chatStart">
           <span className="chatStars">
             <Sparkles size={32} />
@@ -1201,33 +1135,6 @@ function Chat({
           )}
         </article>
       ))}
-      {pending && (
-        <>
-          <article className="user">{pending.text}</article>
-          <article
-            className="assistant questionReview"
-            ref={reviewReply}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") decide(pending, false);
-            }}
-          >
-            <div role="status">
-              <strong>Did you mean to ask this?</strong>
-            </div>
-            <small>
-              Restoring draft in {seconds}s · Undo keeps your balance
-            </small>
-            <div className="reviewActions">
-              <button autoFocus onClick={() => decide(pending, false)}>
-                Undo
-              </button>
-              <button onClick={() => decide(pending, true)}>
-                Answer anyway
-              </button>
-            </div>
-          </article>
-        </>
-      )}
       {busy && draft && (
         <article className="streaming">
           <Reply text={draft} />
@@ -1241,14 +1148,8 @@ function Chat({
             {issue}
           </small>
         )}
-        {restored && (
-          <small role="status" className="undoNotice">
-            Draft restored. No question used.
-          </small>
-        )}
         <textarea
           ref={composer}
-          readOnly={!!pending}
           aria-label="Ask Loona anything"
           enterKeyHint="send"
           maxLength={1000}
@@ -1256,7 +1157,6 @@ function Chat({
           placeholder="Ask about love, work, or your chart…"
           value={input}
           onChange={(e) => {
-            restore(false);
             report("");
             type(e.target.value);
           }}

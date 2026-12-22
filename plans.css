@@ -130,36 +130,10 @@
   grid-column: 1/-1;
   padding: 6px 6px 2px;
 }
-.questionReview strong {
-  color: #48325f;
-  font-size: 15px;
-}
-.questionReview small,
 .undoNotice {
   font-size: 13px;
   color: #654781;
   font-variant-numeric: tabular-nums;
-}
-.reviewActions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-.chat .reviewActions button {
-  background: #7654a1;
-  width: auto;
-  flex: 1;
-  min-height: 44px;
-  height: auto;
-  border-radius: 22px;
-  padding: 8px 4px;
-  font-size: 14px;
-  font-weight: 600;
-  color: white;
-}
-.chat .reviewActions button:first-child {
-  background: #eee6fa;
-  color: #58367a;
 }
 span.proBadge {
   display: inline-flex;

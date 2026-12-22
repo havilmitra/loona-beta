@@ -115,6 +115,20 @@ try {
     403,
   );
   assert.equal((await signup(email, invite, profile)).status(), 403);
+  await t.locator("nav").getByText("Ask Loona").click();
+  await t.route("**/api/ai", (route) => route.fulfill({
+    contentType: "application/x-ndjson",
+    body: JSON.stringify({ answer: "Test reading" }) + "\n",
+  }));
+  for (const text of ["Should I say yes?", "hi", "और आगे?"]) {
+    const field = t.getByLabel("Ask Loona anything");
+    await field.fill(text);
+    const sent = t.waitForRequest(r => r.url().endsWith("/api/ai") &&
+      r.postDataJSON().extra.at(-1).content === text, { timeout: 3000 });
+    await field.press("Enter");
+    await sent;
+    await t.getByRole("button", { name: "Send", exact: true }).waitFor();
+  }
   await t.locator("nav").getByText("Profile").click();
   await t.getByText("Beta feedback").click();
   await t.getByLabel("Feedback").fill("The forecast was easy to find.");

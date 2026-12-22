@@ -129,6 +129,11 @@ try {
     assert.equal(sent.at(-1).contents.length, 1);
   }
   assert.equal(plans.change("a").total, 9);
+  const followUp = "Should I say yes?";
+  const reply = await ask("a", "chat", [{ role: "user", content: followUp }]);
+  assert.ok(reply.at(-1).answer);
+  assert.equal(sent.at(-1).contents.at(-1).parts[0].text, followUp);
+  assert.equal(plans.change("a").total, 8);
   console.log(
     "Gemini simulated streaming, chart, context, privacy, concurrency, daily, partner and quota tests passed",
   );
