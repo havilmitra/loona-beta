@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chart, aspect, position } from "../astro.mjs";
-import { timing, timingPrompt } from "../timing.mjs";
+import { timing, timingPrompt, checkedTiming } from "../timing.mjs";
 import { expandReading } from "../reading.mjs";
 const p = { date: "1990-05-03", time: "09:00", lat: 51.5, lon: 0 };
 const today = new Date("2026-12-31T12:00:00Z");
@@ -47,3 +47,9 @@ assert.ok(
 console.log(
   "Annual timing, follow-ups, year rollover and unknown birth time passed",
 );
+assert.doesNotMatch(
+  checkedTiming("Saturn square Jupiter (Jan–Sep)", plan),
+  /Jan–Sep/,
+);
+const valid = "Focus on " + plan.hits[0].month + " and " + plan.hits[1].month;
+assert.equal(checkedTiming(valid, plan), valid);

@@ -1,4 +1,4 @@
-import { timing, timingPrompt } from "./timing.mjs";
+import { timing, timingPrompt, checkedTiming } from "./timing.mjs";
 import { hosted, geminiSession, model as geminiModel } from "./gemini.mjs";
 import {
   chartFocus,
@@ -333,11 +333,12 @@ export function installAI(app, plans, qaLog) {
                 temperature: 0.65,
                 topP: 0.9,
                 signal: cancel.signal,
-                onTextChunk: kind === "chat" ? streamChat : undefined,
+                onTextChunk: kind === "chat" && !annual ? streamChat : undefined,
               });
             if (stopReason === "maxTokens")
               throw Error("Incomplete generation");
             let answer = text.trim();
+            if (annual) answer = checkedTiming(answer, annual);
             if (kind === "chat" && answer.startsWith("OUT_OF_SCOPE"))
               return null;
             if (

@@ -183,7 +183,7 @@ export function timingPrompt(plan) {
     plan.year +
     ". Calculated transit samples for the requested period, from today onward: " +
     (rows.join("; ") || "no close contacts found. Give no specific timing.") +
-    ". Use only these months and aspects for timing. Give the takeaway first, then connect one or two contrasting windows to the question. Name the year. Treat these as symbolic themes, never promises. Avoid exact dates. " +
+    ". Use only these months and aspects for timing. They are separate samples. Never join them into a date range or imply an aspect lasts between them. Give the takeaway first, then connect one or two contrasting windows to the question. Name the year. Treat these as symbolic themes, never promises. Avoid exact dates. " +
     (plan.estimated ? "Birth time uncertain. Timing is approximate. " : "") +
     (plan.topic === "business"
       ? "Address the actual business decision. Translate growth or pressure into concrete tests of customer demand, repeat sales or delivery capacity. Don't assume an industry, staff or revenue. "
@@ -333,4 +333,59 @@ export function timingReading(plan) {
         : ""),
   );
   return parts.join("\n\n");
+}
+
+// Each sample describes one contact. Two samples never establish a duration.
+const namedMonth =
+  /\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b/g;
+export function checkedTiming(text, plan) {
+  const months = [...text.matchAll(namedMonth)];
+  const invalid = months.some((m, i) => {
+    const next = months[i + 1];
+    const between =
+      next &&
+      text
+        .slice(m.index + m[0].length, next.index)
+        .replace(/[*_.]/g, "")
+        .trim();
+    if (next && /^(?:[-–—]|through|until|to|till)$/i.test(between)) return true;
+    if (
+      m[0] === "May" &&
+      /^\s+(?:I|you|we|they|he|she)\b/.test(text.slice(m.index + 3))
+    )
+      return false;
+    return !plan.hits.some((h) => h.month.startsWith(m[0].slice(0, 3)));
+  });
+  if (!invalid) return text;
+  if (!plan.hits.length) return timingReading(plan);
+  return plan.hits
+    .slice(0, 2)
+    .map((h) => {
+      const topic = plan.topic === "business" ? business[h.target] : null;
+      const pressure = h.tone === "pressure";
+      const step = topic
+        ? topic[pressure ? 2 : 1]
+        : actions[plan.topic][pressure ? 1 : 0];
+      return (
+        "**" +
+        h.month +
+        " " +
+        plan.year +
+        "** brings a " +
+        (pressure ? "pressure point" : "focus") +
+        " around " +
+        (topic?.[0] || plan.topic + " priorities") +
+        " (" +
+        h.moving +
+        " " +
+        h.label +
+        " natal " +
+        h.target +
+        " in " +
+        h.placement +
+        "). " +
+        step
+      );
+    })
+    .join("\n\n");
 }
