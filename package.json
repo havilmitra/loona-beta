@@ -1,0 +1,53 @@
+{
+  "name": "loona",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/gemini.mjs && node tests/quota.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "web": "tsc --noEmit && VITE_WEB=1 vite build --outDir web-dist",
+    "start": "node server.mjs",
+    "backup": "node backup.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^5.3.1",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@supabase/supabase-js": "^2.121.0",
+    "@types/luxon": "^3.7.6",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@types/tz-lookup": "^6.1.2",
+    "astronomy-engine": "^2.1.19",
+    "autoprefixer": "^10.7.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.95.0",
+    "luxon": "^3.7.2",
+    "playwright": "^1.66.1",
+    "postcss": "^8.5.35",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "tz-lookup": "^6.1.25",
+    "vite": "^6.4.6",
+    "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+scratch/
+dist/
+.env*
+*.zip
+attachments/
+
+private/
+web-dist/
+models/
+backups/

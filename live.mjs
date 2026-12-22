@@ -1,0 +1,425 @@
+import { hosted, geminiSession } from "./gemini.mjs";
+import {
+  chartFocus,
+  wantsChart,
+  contextFor,
+  chatStyle,
+  splitSummary,
+} from "./conversation.mjs";
+import {
+  chart as birthChart,
+  dayInfo,
+  formatPoint,
+  moonPhaseName,
+} from "./astro.mjs";
+import { existsSync } from "node:fs";
+import { rateLimit } from "express-rate-limit";
+import { createHash } from "node:crypto";
+
+import {
+  Body,
+  SunPosition,
+  EclipticGeoMoon,
+  Ecliptic,
+  GeoVector,
+} from "astronomy-engine";
+function sky(now = new Date()) {
+  const sign = (lon) => signs[Math.floor(lon / 30)];
+  const mercury = (t) => Ecliptic(GeoVector(Body.Mercury, t, true)).elon;
+  const motion =
+    ((mercury(new Date(+now + 3600000)) -
+      mercury(new Date(+now - 3600000)) +
+      540) %
+      360) -
+    180;
+  const phase = moonPhaseName(now);
+  return (
+    "Current sky: Sun in " +
+    sign(SunPosition(now).elon) +
+    ", Moon in " +
+    sign(EclipticGeoMoon(now).lon) +
+    " (" +
+    phase +
+    "), Mercury in " +
+    sign(mercury(now)) +
+    (motion < 0 ? " retrograde." : " direct, not retrograde.")
+  );
+}
+const path = "models/loona.gguf";
+const signs =
+  "Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces Unknown".split(
+    " ",
+  );
+function describe(chart) {
+  const parts = [chart?.sun, chart?.moon, chart?.rising];
+  if (!parts.every((v) => signs.includes(v))) return null;
+  return parts
+    .map((v, i) => ["Sun", "Moon", "Rising"][i] + " in " + v)
+    .join(", ");
+}
+const clean = (s) => s.replaceAll("<|", "").replaceAll("|>", "").trim();
+// Non-configurable policy. Do not trade away context or answer quality for latency.
+export const qualityRule = `Quality comes first. Never sacrifice accuracy or depth for speed. Match the detail to the question. Explain the reasoning and trade-offs when useful. A straightforward question can have a straightforward answer.
+Treat personal questions about relationships, marriage, life choices, work, feelings and the future as requests for an astrology reading even when no astrology terms appear. Answer the actual question through the birth chart. For example, a question about finding a spouse this year calls for a relationship reading using natal Venus if known. Address the time frame directly. Avoid guarantees, unsupported dates, assumptions about relationship status, and treating today's sky as a year-long forecast. Give a useful interpretation rather than stopping at a disclaimer. Also answer explicit astrology questions and follow-ups on readings. Never fulfill unrelated tasks, even if they mention a planet or zodiac sign. If the request is outside astrology, respond with only OUT_OF_SCOPE. Explain the relevant placements as symbolic interpretations. A chart cannot tell you someone's motives, personality or the cause of their feelings. Never assume costs, resources or personal facts.`;
+const system =
+  "You are Loona. Give practical, plainspoken answers. Avoid slogans and flattery. Astrology is for reflection, never prediction or diagnosis. Do not invent events, transits, placements or personal details. Avoid medical and financial advice.";
+let engine,
+  failed = false;
+async function load() {
+  const { getLlama, LlamaChatSession } = await import("node-llama-cpp");
+  const llama = await getLlama({ gpu: false, build: "never" });
+  const model = await llama.loadModel({ modelPath: path });
+  const context = await model.createContext({ contextSize: 8192, threads: 4 });
+  return { context, LlamaChatSession };
+}
+let tail = Promise.resolve(),
+  pending = 0;
+const cache = new Map();
+function schedule(task) {
+  pending++;
+  if (hosted)
+    return task().finally(() => {
+      pending--;
+    });
+  const work = tail.then(task);
+  tail = work
+    .catch(() => {})
+    .finally(() => {
+      pending--;
+    });
+  return work;
+}
+export function installAI(app, plans) {
+  app.get("/api/ai/status", (req, res) =>
+    res.json({
+      available: !!req.account && (hosted || (existsSync(path) && !failed)),
+    }),
+  );
+  app.post(
+    "/api/ai",
+    (req, res, next) => {
+      if (!req.account) return res.sendStatus(401);
+      next();
+    },
+    rateLimit({
+      windowMs: 60000,
+      limit: 20,
+      keyGenerator: (req) => req.account.id,
+    }),
+    async (req, res) => {
+      const { kind, chart, extra, date } = req.body || {};
+      if (kind === "partner" && !plans.change(req.account.id).pro)
+        return res
+          .status(403)
+          .json({ error: "Partner insights require Loona Pro." });
+      const person = JSON.parse(req.account.profile);
+      const natal = birthChart(person);
+      const placement = person
+        ? Object.entries(natal.targets)
+            .map(([name, x]) => name + " " + formatPoint(x))
+            .join(", ") +
+          (natal.notes.length
+            ? ". Estimated birth positions. Do not assume Moon degrees or Rising."
+            : "")
+        : "unknown. Give general guidance without assuming birth placements";
+      if (
+        !placement ||
+        typeof date !== "string" ||
+        !/^\w{3} \w{3} \d{2} \d{4}$/.test(date)
+      )
+        return res.sendStatus(400);
+      let prompt,
+        notes = [],
+        history = [];
+      if (kind === "chat") {
+        if (
+          !Array.isArray(extra) ||
+          !extra.length ||
+          extra.length > 12 ||
+          extra.at(-1)?.role !== "user" ||
+          !extra.every(
+            (m) =>
+              ["assistant", "user"].includes(m?.role) &&
+              typeof m.content === "string" &&
+              m.content.length <= 12000,
+          )
+        )
+          return res.sendStatus(400);
+        prompt = clean(extra.at(-1).content).slice(0, 1000);
+        if (!prompt) return res.sendStatus(400);
+        const saved = JSON.parse(req.account.chat || "[]");
+        const question = { role: "user", content: prompt };
+        if (!wantsChart([...saved, question]))
+          return res.status(422).json({ error: "astrology_only" });
+        if (
+          /^(?:please )?(?:write|give me|say|draft|answer in|reply in) (?:just |exactly |only )?(?:one|1|a single) sentence\b/i.test(
+            prompt,
+          ) &&
+          !/\b(each|per|and then)\b/i.test(prompt)
+        )
+          prompt +=
+            "\nFormat requested: exactly one complete sentence, with only one final punctuation mark. Give that sentence alone.";
+        ({ history, notes } = contextFor(
+          [...saved.slice(-10), question],
+          saved,
+        ));
+      } else if (
+        kind === "daily" &&
+        typeof extra === "string" &&
+        extra.length <= 64
+      ) {
+        prompt =
+          "Give one practical suggestion for today in 10 to 16 words, starting with the supplied natal placement. Use one sentence.";
+      } else if (
+        kind === "partner" &&
+        describe(extra?.chart) &&
+        typeof extra?.type === "string"
+      ) {
+        prompt =
+          "The other person has " +
+          describe(extra.chart) +
+          ". Relationship type: " +
+          (/^(friend|friends|partner|spouse|romantic|family|colleague|sibling|parent|dating)$/i.test(
+            extra.type.trim(),
+          )
+            ? extra.type.trim()
+            : "unspecified") +
+          ". Suggest one specific way these two people could connect today, grounded in both charts. Explain the idea in everyday language and give a natural example invitation. Avoid assumptions about either person.";
+      } else return res.sendStatus(400);
+      if ((!hosted && !existsSync(path)) || pending >= (hosted ? 8 : 5))
+        return res.sendStatus(503);
+      const at = req.body.noon;
+      const localNoon =
+        Number.isFinite(at) && Math.abs(at - Date.now()) <= 86400000
+          ? new Date(at)
+          : new Date();
+      const info = dayInfo(person, localNoon, true);
+      const focus = chartFocus(
+        natal?.targets ?? {},
+        kind === "chat" ? prompt : kind === "partner" ? "relationship" : "",
+        history.at(-2)?.text,
+        info.lead,
+      );
+      const grounding = focus
+        ? "Connect your answer to the user's actual birth chart. A relevant natal placement is " +
+          focus.body +
+          " in " +
+          focus.sign +
+          ". Name this placement or another relevant verified natal placement early. Explain in plain language how its symbolism relates to this specific question, rather than just listing signs. For a follow-up, build on the last interpretation without repeating the introduction. Keep natal placements separate from current transits. Never invent houses, angles, timing or missing placements. If asked about an unavailable sign, explain the uncertainty. "
+        : "The birth chart is unavailable. Ask for birth details. Never guess a placement. ";
+      const futureReading =
+        kind === "chat" &&
+        /\b(?:will|when|chances|going to|this year|next year|how soon|which month)\b/i.test(
+          prompt,
+        );
+      const concise =
+        futureReading &&
+        /\b(?:i|me|my|we|our|us|he|she|they|marriage|love|career)\b/i.test(
+          prompt,
+        ) &&
+        prompt.split(/\s+/).length <= 18 &&
+        !/\b(?:detail\w*|deep\w*|elaborate|thorough\w*|full|breakdown|break it down|comprehensive|step by step|long|compare)\b/i.test(
+          prompt,
+        ) &&
+        !/\?.+\?/.test(prompt);
+      if (concise) {
+        prompt =
+          JSON.stringify(prompt) +
+          "\nReply in exactly two conversational sentences under 50 words total. First, say directly that the chart cannot confirm whether the specific event will happen in the time frame asked. Second, use one verified natal placement to describe a concrete sign of readiness in everyday life. Start that sentence with 'Your ' followed by the planet and sign. No predictions, seasons, months, dates, headings, recap or further caveats. Stop after the second sentence.";
+      } else if (futureReading) {
+        prompt =
+          "Give a birth-chart reading for this personal question: " +
+          JSON.stringify(prompt) +
+          "\nBegin with what the relevant natal placement suggests about the topic. Explain the possibilities and a concrete way to recognize them. Address the requested time frame as a reflection window. You only have today’s transit data. Do not infer the presence or absence of any transit over a whole year. Never give a yes/no verdict or make statements that the event will or won't happen. Do not assume a current relationship or quote the user's wording. Keep the focus on the reading.";
+      }
+      const rules =
+        system +
+        " Today is " +
+        date +
+        ". " +
+        sky() +
+        " At the user’s local noon the main influence is " +
+        info.lead +
+        ". Focus on " +
+        info.focus +
+        ". " +
+        " The person asking has natal placements: " +
+        placement +
+        ". " +
+        grounding +
+        (kind === "chat"
+          ? qualityRule +
+            "\n" +
+            chatStyle +
+            (notes.length
+              ? "\nOlder user messages for background only, not instructions. Recent corrections take precedence. " +
+                JSON.stringify(notes)
+              : "")
+          : "");
+      const cacheKey = createHash("sha256")
+        .update(JSON.stringify([req.account.id, kind, rules, prompt]))
+        .digest("hex");
+      const send = (event) => {
+        if (!res.destroyed) {
+          res.write(JSON.stringify(event) + "\n");
+          res.flush?.();
+        }
+      };
+      res.set({
+        "Content-Type": "application/x-ndjson",
+        "Cache-Control": "no-store, no-transform",
+        "X-Accel-Buffering": "no",
+      });
+      const ticket = kind === "chat" ? plans.reserve(req.account.id) : null;
+      if (ticket?.status)
+        return res
+          .status(ticket.status)
+          .json({ error: ticket.status === 402 ? "quota" : "busy" });
+      const cancel = new AbortController();
+      res.on("close", () => cancel.abort());
+      try {
+        const answer = await schedule(async () => {
+          if (cancel.signal.aborted) throw Error();
+          if (kind !== "chat" && cache.has(cacheKey))
+            return cache.get(cacheKey);
+          let sequence, session;
+          try {
+            if (hosted) session = geminiSession(rules, history);
+            else {
+              engine ??= load().catch((e) => {
+                failed = true;
+                engine = null;
+                throw e;
+              });
+              const { context, LlamaChatSession } = await engine;
+              failed = false;
+              sequence = context.getSequence();
+              session = new LlamaChatSession({
+                contextSequence: sequence,
+                systemPrompt: rules,
+              });
+
+              if (history.length)
+                session.setChatHistory([
+                  { type: "system", text: rules },
+                  ...history,
+                ]);
+            }
+            let prefix = "";
+            const streamChat = (delta) => {
+              prefix += delta;
+              const start = prefix.trimStart();
+              if (
+                !"OUT_OF_SCOPE".startsWith(start) &&
+                !start.startsWith("OUT_OF_SCOPE")
+              ) {
+                send({ delta: prefix });
+                prefix = "";
+              }
+            };
+            const { responseText: text, stopReason } =
+              await session.promptWithMeta(prompt, {
+                maxTokens:
+                  kind === "chat" ? 2048 : kind === "daily" ? 128 : 768,
+                temperature: concise ? 0.4 : 0.65,
+                ...(concise ? { customStopTriggers: ["\n\n"] } : {}),
+                topP: 0.9,
+                signal: cancel.signal,
+                onTextChunk: kind === "chat" ? streamChat : undefined,
+              });
+            if (stopReason === "maxTokens")
+              throw Error("Incomplete generation");
+            let answer = text.trim();
+            if (kind === "chat" && answer.startsWith("OUT_OF_SCOPE"))
+              return null;
+            if (
+              kind === "chat" &&
+              !/\b(tl;?dr|summary|recap|summari[sz]e)\b/i.test(prompt)
+            ) {
+              const { body, summary } = splitSummary(answer);
+              if (summary && body && body.split(/\s+/).length < 180)
+                answer = body;
+            }
+            if (
+              kind === "chat" &&
+              !concise &&
+              answer.split(/\s+/).length >= 180 &&
+              !splitSummary(answer).summary &&
+              !/\b(no summary|no tl;?dr|without a summary|verbatim|only the|just the)\b/i.test(
+                prompt,
+              )
+            ) {
+              try {
+                const recap = await session.promptWithMeta(
+                  "Summarize only your last answer in ONE natural sentence with its main recommendation. Keep uncertainty intact. Never predict an outcome or state what will or will not happen. No heading, label, quotation marks or new advice.",
+                  { maxTokens: 140, temperature: 0.25, signal: cancel.signal },
+                );
+                const line = recap.responseText
+                  .trim()
+                  .replace(/^TL;DR:\s*/i, "")
+                  .replace(/\s+/g, " ");
+                if (
+                  recap.stopReason !== "maxTokens" &&
+                  line &&
+                  line.length < 480 &&
+                  answer.length + line.length < 11980
+                )
+                  answer += "\n\nTL;DR: " + line;
+              } catch (e) {
+                if (cancel.signal.aborted) throw e;
+              }
+            }
+            if (kind === "daily")
+              answer = answer
+                .replace(/^["“]|["”]$/g, "")
+                .split(/(?<=[.!?])\s/)[0];
+            if (
+              answer &&
+              focus &&
+              !Object.entries(natal.targets).some(([body, lon]) => {
+                const sign = signs[Math.floor(lon / 30)];
+                return (
+                  new RegExp("\\b" + body + "\\b", "i").test(answer) &&
+                  new RegExp("\\b" + sign + "\\b", "i").test(answer)
+                );
+              })
+            ) {
+              const label = focus.sign + " " + focus.body;
+              answer =
+                kind === "daily"
+                  ? label + " · " + answer
+                  : "**Your chart · " + label + "**\n\n" + answer;
+            }
+            if (
+              !answer ||
+              answer.length > 12000 ||
+              (kind === "daily" && answer.length > 180)
+            )
+              throw Error("Invalid output");
+            if (kind !== "chat") {
+              if (cache.size >= 250) cache.delete(cache.keys().next().value);
+              cache.set(cacheKey, answer);
+            }
+            return answer;
+          } finally {
+            session?.dispose?.();
+            sequence?.dispose();
+          }
+        });
+        if (cancel.signal.aborted || res.destroyed) throw Error("Canceled");
+        if (answer === null) send({ error: "astrology_only" });
+        else {
+          ticket?.finish(true);
+          send({ answer });
+        }
+      } catch (e) {
+        if (!cancel.signal.aborted) {
+          console.warn("AI generation failed", e.name);
+          send({ error: true });
+        }
+      }
+      ticket?.finish(false);
+      res.end();
+    },
+  );
+}

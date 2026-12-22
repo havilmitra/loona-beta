@@ -1,0 +1,48 @@
+.betaPanel article {
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
+}
+.betaPanel h2 {
+  font-size: 21px;
+  margin: 14px 0 6px;
+}
+.betaPanel article h2 {
+  margin-top: 0;
+}
+.betaPanel p,
+.betaPanel small {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 12px;
+  color: #635872;
+}
+.betaPanel small {
+  display: block;
+  font-size: 13px;
+}
+.betaPanel article button:not(.link) {
+  width: 100%;
+}
+.betaPanel .link {
+  min-height: 44px;
+}
+.betaPanel .inviteForm {
+  background: linear-gradient(130deg, #eee6fc, #fff4ea);
+}
+.betaPanel form {
+  margin: 12px 0;
+}
+.betaPanel .issued {
+  background: #ffffffb0;
+  border-radius: 16px;
+  padding: 14px;
+}
+.betaPanel code {
+  display: block;
+  user-select: all;
+  color: #583c7e;
+  margin: 8px 0;
+}
+.betaPanel [role="alert"] {
+  color: #a12f38;
+}

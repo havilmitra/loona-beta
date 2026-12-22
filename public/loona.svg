@@ -1,0 +1,10 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#a78bd8"/><stop offset="1" stop-color="#5c427e"/></linearGradient>
+<linearGradient id="moon" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fffdf7"/><stop offset="1" stop-color="#ffe3c6"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#sky)"/>
+<g transform="translate(67 61) scale(10.5)">
+<path fill="url(#moon)" d="M21 2A16 16 0 1 0 34 22A15 15 0 0 1 21 2"/>
+<path fill="#fff6de" d="M26 1Q26 10 34 10Q26 10 26 19Q26 10 18 10Q26 10 26 1"/>
+</g></svg>

@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { betaAccess } from "../beta.mjs";
+import { enterBirth } from "./birth.mjs";
+import { randomUUID } from "node:crypto";
+mkdirSync("scratch", { recursive: true });
+const dir = mkdtempSync("scratch/beta-"),
+  url = "http://localhost:3079";
+const server = spawn(process.execPath, ["server.mjs"], {
+  env: {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    PORT: "3079",
+    NODE_ENV: "production",
+    LOONA_BETA: "1",
+    LOONA_BETA_MANUAL_MAIL: "1",
+    LOONA_DATA: dir,
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+let browser;
+try {
+  await new Promise((ok, fail) => {
+    server.once("exit", () => fail(Error("Server exited")));
+    server.stdout.once("data", ok);
+  });
+  const db = new DatabaseSync(dir + "/loona.sqlite");
+  const invites = betaAccess(db);
+  const mail = "owner@example.org",
+    password = randomUUID(),
+    profile = {
+      name: "Owner",
+      city: "London",
+      date: "1990-05-03",
+      time: "09:00",
+      lat: 51.5,
+      lon: 0,
+    };
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+    args: ["--no-sandbox"],
+  });
+  const page = async () => {
+    const p = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    p.setDefaultTimeout(6500);
+    await p.route("**/api/ai", (r) => r.abort());
+    return p;
+  };
+  const a = await page(),
+    t = await page();
+  const post = (p, path, data) =>
+    p.request.post(url + "/api/" + path, {
+      headers: { "X-Loona": "web" },
+      data,
+    });
+  const signup = (email, invite, profile) =>
+    post(t, "signup", { email, password, profile, invite });
+  const owner = await post(a, "signup", {
+    email: mail,
+    password,
+    profile,
+    invite: invites.issue(mail).code,
+  });
+  assert.equal(owner.status(), 200);
+  const { id } = await owner.json();
+  db.prepare("UPDATE betaMembers SET owner=1 WHERE account=?").run(id);
+  await a.goto(url + "/admin");
+  await a.getByText("Beta admin", { exact: true }).waitFor();
+  const email = "tester@example.org";
+  await a.getByLabel("Tester email").fill(email);
+  await a.getByText("Create invite").click();
+  const invite = await a.locator("code").innerText();
+  assert.equal((await signup(email, "", profile)).status(), 403);
+  assert.equal(
+    (await signup("other@example.org", invite, profile)).status(),
+    403,
+  );
+  assert.equal((await signup(email, invite, null)).status(), 400);
+  await t.goto(url);
+  await t.locator("[name=invite]").waitFor();
+  assert.equal(await t.getByText("Explore demo").count(), 0);
+  await t.screenshot({ path: "scratch/beta-entry.png" });
+  await t.locator("[name=invite]").fill(invite);
+  await t.locator("[name=email]").fill(email.toUpperCase());
+  await t.locator("[name=password]").fill(password);
+  await t.getByText("Continue", { exact: true }).click();
+  await enterBirth(t, "Tester");
+  await t.locator(".logo .proBadge").waitFor();
+  const tester = (await (await t.request.get(url + "/api/session")).json()).id;
+  const check = await post(t, "plan", { id: tester, action: "status" });
+  const b = await check.json();
+  assert.ok(b.pro && b.beta && !b.test && b.total === 10);
+  assert.equal(
+    (
+      await post(t, "plan", {
+        id: tester,
+        action: "topup",
+        receipt: randomUUID(),
+      })
+    ).status(),
+    403,
+  );
+  assert.equal(
+    (await post(t, "beta", { id: tester, action: "list" })).status(),
+    403,
+  );
+  assert.equal((await signup(email, invite, profile)).status(), 403);
+  await t.locator("nav").getByText("Profile").click();
+  await t.getByText("Beta feedback").click();
+  await t.getByLabel("Feedback").fill("The forecast was easy to find.");
+  await t.getByText("Send feedback").click();
+  await t.getByText("Thanks, your feedback is saved.").waitFor();
+  await a.getByLabel("Refresh admin panel").click();
+  await a.getByText("The forecast was easy to find.").waitFor();
+  await a.screenshot({ path: "scratch/beta-admin.png", fullPage: true });
+  a.on("dialog", (d) => d.accept());
+  await a.getByText("Pause access").click();
+  await a.getByText("Restore access").waitFor();
+  assert.equal(await (await t.request.get(url + "/api/session")).json(), null);
+  assert.equal((await post(t, "login", { email, password })).status(), 403);
+  await a.getByText("Restore access").click();
+  await a.getByText("Pause access").waitFor();
+  assert.equal((await post(t, "login", { email, password })).status(), 200);
+  const other = "next@example.org",
+    one = invites.issue(other),
+    two = invites.issue(other);
+  assert.ok(!invites.check(other, one.code));
+  await post(a, "beta", { id, action: "cancel", email: other });
+  assert.ok(!invites.check(other, two.code));
+  const expired = invites.issue(other);
+  db.prepare("UPDATE betaInvites SET expires=0").run();
+  assert.ok(!invites.check(other, expired.code));
+  const token = invites.issue(other).code;
+  const race = await Promise.all([
+    signup(other, token, profile),
+    signup(other, token, profile),
+  ]);
+  assert.equal(race.filter((r) => r.status() === 200).length, 1);
+  db.close();
+  console.log(
+    "Invite-only registration, wrong email, required birth info, expiry, reuse, race, revocation, owner controls, feedback and complimentary Pro passed",
+  );
+} finally {
+  await browser?.close();
+  server.kill();
+}

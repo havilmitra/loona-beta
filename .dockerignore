@@ -1,0 +1,10 @@
+.git
+.env*
+scratch
+node_modules
+private
+backups
+models
+web-dist
+*.sqlite*
+*.zip

@@ -1,0 +1,150 @@
+.top .alertBell {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #654781;
+  background: #f0eaf7;
+  position: relative;
+}
+.alertBell.enabled:after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  border-radius: 50%;
+  background: #815cab;
+  border: 2px solid #f0eaf7;
+}
+.notifications h1 {
+  margin: 12px 0 20px;
+}
+.notifications h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.alertState {
+  font-size: 13px;
+  background: #eee6f9;
+  color: #62447e;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 24px;
+}
+.alertPreview,
+.forecastNotice {
+  background: linear-gradient(128deg, #eae2f9, #fbeddf);
+  border-radius: 20px;
+  padding: 17px;
+  margin: 13px 0 19px;
+}
+.alertPreview p {
+  margin-top: 7px;
+  font: 500 19px/1.35 var(--serif);
+}
+.notifications legend,
+.notifications .sendTime,
+.notifications b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.notifications fieldset {
+  min-width: 0;
+  margin-bottom: 20px;
+}
+.notifications .pills {
+  margin: 8px 0;
+}
+.notifications .pills button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.notifications small {
+  font-size: 13px;
+}
+.notifications .privacyToggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+}
+.privacyToggle input {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.sendTime {
+  margin: 16px 0 6px;
+  gap: 8px;
+}
+.sendTime input[type="time"] {
+  width: auto;
+  min-width: 115px;
+  max-width: 50%;
+  padding-inline: 9px;
+  text-align: center;
+  margin: 0;
+}
+.alertDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 2px 0 17px;
+}
+.alertDays button {
+  border-radius: 15px;
+  background: #ece8ef;
+  color: #645b70;
+  min-height: 45px;
+  font-size: 14px;
+}
+.alertDays [aria-pressed="true"],
+.notifications .modes [aria-pressed="true"] {
+  color: white;
+  background: #674b8c;
+}
+.notifications .schedule {
+  text-align: center;
+  margin-top: 10px;
+}
+.notifications [role="status"] {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #36604e;
+  font-size: 14px;
+}
+.notifications [role="alert"] {
+  color: #873b34;
+  font-size: 14px;
+  margin: 9px 0;
+}
+.notifications .remind {
+  margin: 15px 0;
+}
+.forecastNotice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  margin-top: 0;
+  flex-wrap: wrap;
+}
+.forecastNotice button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.forecastNotice button:last-of-type {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.forecastNotice strong {
+  margin-bottom: 6px;
+}
