@@ -1,3 +1,4 @@
+import { topics } from "./topics.mjs";
 import React, { useEffect, useState } from "react";
 import { Button } from "./button";
 import { Download, Search } from "lucide-react";
@@ -145,20 +146,22 @@ function Comparison({ row, models, run, busy, local }) {
   );
 }
 
-export function QaReview({ id, request }) {
-  const [input, edit] = useState(""),
+export function QaReview({ id, request, initial = "" }) {
+  const [input, edit] = useState(initial),
     [filter, setFilter] = useState("");
   const [page, setPage] = useState<any>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [cursors, setCursors] = useState<number[]>([]);
-  const get = (search, before, bulk = false) =>
-    request("beta", { id, action: "qa", search, before, bulk });
-  async function load(search, history: number[] = []) {
+  const [filters, choose] = useState({ outcome: "", topic: "" });
+  const get = (search, before, bulk = false, selected = filters) =>
+    request("beta", { id, action: "qa", search, before, bulk, ...selected });
+  async function load(search, history: number[] = [], selected = filters) {
     setBusy(true);
     setError("");
     try {
-      const result = await get(search, history.at(-1));
+      const result = await get(search, history.at(-1), false, selected);
+      choose(selected);
       setFilter(search);
       setCursors(history);
       setPage(result);
@@ -169,7 +172,7 @@ export function QaReview({ id, request }) {
     }
   }
   useEffect(() => {
-    void load("");
+    void load(initial);
   }, [id]);
   const runtime =
     React.useRef<Awaited<ReturnType<typeof import("./browserQwen").openQwen>>>(
@@ -267,9 +270,11 @@ export function QaReview({ id, request }) {
         "answer",
         "model",
         "elapsed",
+        "status",
+        "topic",
       ];
       const lines = [
-        "\uFEFFID,Answered (UTC),User code,Question,Answer,Model,Response time (ms),Context,Judge,Claude model,Claude answer,Claude relevance,Claude reason,Qwen model,Qwen answer,Qwen relevance,Qwen reason,Gemini model,Gemini answer,Gemini relevance,Gemini reason\r\n",
+        "\uFEFFID,Logged (UTC),User code,Question,Answer,Model,Response time (ms),Status,Topic,Context,Judge,Claude model,Claude answer,Claude relevance,Claude reason,Qwen model,Qwen answer,Qwen relevance,Qwen reason,Gemini model,Gemini answer,Gemini relevance,Gemini reason\r\n",
       ];
       let cursor = null;
       do {
@@ -313,7 +318,7 @@ export function QaReview({ id, request }) {
   return (
     <section className="qaReview">
       <p>
-        Compare answers on demand. No user credits are spent. Completed Ask
+        Compare answers on demand. No user credits are spent. Submitted Ask
         Loona conversations from the last 90 days. Messages may contain personal
         details. Keep exports private and delete them after review.
       </p>
@@ -376,6 +381,43 @@ export function QaReview({ id, request }) {
         )}
         {status && <small role="status">{status}</small>}
       </section>
+      <div className="logFilters">
+        <select
+          aria-label="Filter by topic"
+          value={filters.topic}
+          disabled={busy}
+          onChange={(e) =>
+            load(filter, [], { ...filters, topic: e.target.value })
+          }
+        >
+          <option value="">All topics</option>
+          {topics.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by outcome"
+          value={filters.outcome}
+          disabled={busy}
+          onChange={(e) =>
+            load(filter, [], { ...filters, outcome: e.target.value })
+          }
+        >
+          <option value="">All outcomes</option>
+          {[
+            "answered",
+            "failed",
+            "declined",
+            "cancelled",
+            "interrupted",
+            "pending",
+          ].map((t) => (
+            <option key={t} value={t}>
+              {t[0].toUpperCase() + t.slice(1)}
+            </option>
+          ))}
+        </select>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -442,19 +484,28 @@ export function QaReview({ id, request }) {
           {page.rows.map((row) => (
             <article key={row.id}>
               <small>
-                {new Date(row.date).toLocaleString()} · User ID {row.user}
+                {new Date(row.date).toLocaleString()} · User ID {row.user} ·{" "}
+                {row.topic}
               </small>
               <details>
                 <summary>{row.question}</summary>
-                <Comparison
-                  row={row}
-                  local={local}
-                  models={
-                    local ? { ...page.models, qwen: "local" } : page.models
-                  }
-                  run={run}
-                  busy={busy}
-                />
+                {row.status !== "answered" ? (
+                  <p>
+                    {row.status === "pending"
+                      ? "Waiting for a reply. Refresh the log shortly."
+                      : "No answer was delivered."}
+                  </p>
+                ) : (
+                  <Comparison
+                    row={row}
+                    local={local}
+                    models={
+                      local ? { ...page.models, qwen: "local" } : page.models
+                    }
+                    run={run}
+                    busy={busy}
+                  />
+                )}
               </details>
               {row.review && (
                 <div className="scoreStrip">
@@ -466,7 +517,7 @@ export function QaReview({ id, request }) {
                 </div>
               )}
               <small>
-                {row.model} · {(row.elapsed / 1000).toFixed(1)} s
+                {row.model} · {row.status} · {(row.elapsed / 1000).toFixed(1)} s
               </small>
             </article>
           ))}

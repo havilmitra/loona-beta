@@ -63,3 +63,5 @@
 .localQwen a.link {display:inline; text-decoration:underline;}
 .localQwen input[type=file] {display:block;max-width:100%;font-size:14px;margin-top:6px;}
 .localQwen input::file-selector-button {background:#634985;color:white;border-radius:16px;padding:8px 12px;margin-right:8px;}
+.logFilters {display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.logFilters select {min-width:0;max-width:100%;flex:1;background:white;color:#533879;font-size:14px;padding:10px;border:1px solid #e0d8ef;border-radius:10px}

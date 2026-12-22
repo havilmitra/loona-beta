@@ -1,3 +1,4 @@
+import {installMetrics} from "./analytics.mjs";
 import { createQaLog } from "./qa-log.mjs";
 import { provider, model } from "./provider.mjs";
 import { betaAccess, inviteError } from "./beta.mjs";
@@ -106,7 +107,15 @@ app.use(
   express.json({ limit: "2mb" }),
 );
 const qaLog = beta ? createQaLog(db) : null;
+if(qaLog)db.exec("UPDATE qaLog SET status='interrupted' WHERE status='pending'");
 if (qaLog) setInterval(qaLog.prune, 3600000).unref();
+if(beta){
+ const touch=installMetrics(db);
+ app.post("/api/activity",(req,res)=>{
+   if(!req.account)return res.sendStatus(401);
+   touch(req.account.id);res.json({ok:true})
+ })
+}
 beta?.install(app, qaLog);
 app.get("/api/access", (_req, res) =>
   res.json({ beta: !!beta, email: !!enabled, provider, model, gemini: provider === "gemini" }),

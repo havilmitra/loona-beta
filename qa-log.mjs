@@ -1,6 +1,7 @@
+import { topicFor, topics } from "./topics.mjs";
 import { createHash } from "node:crypto";
 
-const userCode = (account) =>
+export const userCode = (account) =>
   createHash("sha256")
     .update("loona-qa:" + account)
     .digest("hex")
@@ -19,7 +20,7 @@ export function createQaLog(db) {
     CREATE TRIGGER IF NOT EXISTS clearQaLog AFTER UPDATE OF chat ON accounts
       WHEN NEW.chat='[]' BEGIN DELETE FROM qaLog WHERE account=NEW.id; END;
   `);
-  for (const column of ["snapshot", "review"]) {
+  for (const column of ["snapshot", "review", "status"]) {
     if (
       !db
         .prepare("PRAGMA table_info(qaLog)")
@@ -28,6 +29,7 @@ export function createQaLog(db) {
     )
       db.exec("ALTER TABLE qaLog ADD COLUMN " + column + " TEXT");
   }
+  db.function("qa_topic", { deterministic: true }, topicFor);
   db.function("qa_user", { deterministic: true }, userCode);
   const insert = db.prepare(
     "INSERT INTO qaLog(account,question,answer,model,created,elapsed,snapshot) VALUES(?,?,?,?,?,?,?)",
@@ -37,6 +39,28 @@ export function createQaLog(db) {
   prune();
   return {
     prune,
+    start(account, question, model, started) {
+      const entry = db
+        .prepare(
+          "INSERT INTO qaLog(account,question,answer,model,created,elapsed,status) VALUES(?,?,'',?,?,0,'pending')",
+        )
+        .run(account, question, model, started).lastInsertRowid;
+      return (status, answer = "", snapshot = null) => {
+        try {
+          db.prepare(
+            "UPDATE qaLog SET status=?,answer=?,snapshot=?,elapsed=? WHERE id=? AND status='pending'",
+          ).run(
+            status,
+            answer,
+            JSON.stringify(snapshot),
+            Date.now() - started,
+            entry,
+          );
+        } catch {
+          console.warn("Could not finish Q&A entry");
+        }
+      };
+    },
     record(account, question, answer, model, started, snapshot = null) {
       const now = Date.now();
       insert.run(
@@ -51,7 +75,9 @@ export function createQaLog(db) {
     },
     entry(id) {
       return db
-        .prepare("SELECT * FROM qaLog WHERE id=? AND created>?")
+        .prepare(
+          "SELECT * FROM qaLog WHERE id=? AND created>? AND coalesce(status,'answered')='answered'",
+        )
         .get(id, Date.now() - lifetime);
     },
     save(id, review) {
@@ -62,14 +88,30 @@ export function createQaLog(db) {
       )
         throw Error();
     },
-    page({ search = "", before = null, bulk = false }) {
+    page({
+      search = "",
+      before = null,
+      bulk = false,
+      outcome = "",
+      topic = "",
+    }) {
       if (
+        ![
+          "",
+          "failed",
+          "answered",
+          "cancelled",
+          "declined",
+          "pending",
+          "interrupted",
+        ].includes(outcome) ||
+        !["", ...topics].includes(topic) ||
         typeof search !== "string" ||
         search.length > 150 ||
         (before !== null && (!Number.isSafeInteger(before) || before < 1))
       )
         return null;
-      const where =
+      let where =
         "created>? AND (instr(lower(question),lower(?)) OR instr(lower(answer),lower(?)) OR qa_user(account)=lower(?))";
       const args = [
         Date.now() - lifetime,
@@ -77,13 +119,21 @@ export function createQaLog(db) {
         search.trim(),
         search.trim(),
       ];
+      if (outcome) {
+        where += " AND coalesce(status,'answered')=?";
+        args.push(outcome);
+      }
+      if (topic) {
+        where += " AND qa_topic(question)=?";
+        args.push(topic);
+      }
       const total = db
         .prepare("SELECT count(*) AS n FROM qaLog WHERE " + where)
         .get(...args).n;
       const size = bulk === true ? 500 : 50;
       const rows = db
         .prepare(
-          "SELECT id,account,created,elapsed,question,answer,model,review, snapshot IS NOT NULL AND snapshot != 'null' AS hasContext FROM qaLog WHERE " +
+          "SELECT id,account,created,elapsed,question,answer,model,review,coalesce(status,'answered') AS status, snapshot IS NOT NULL AND snapshot != 'null' AS hasContext FROM qaLog WHERE " +
             where +
             " AND id<? ORDER BY id DESC LIMIT ?",
         )
@@ -96,6 +146,7 @@ export function createQaLog(db) {
           .slice(0, size)
           .map(({ account, created, review, ...rest }) => ({
             ...rest,
+            topic: topicFor(rest.question),
             review: JSON.parse(review || "null"),
             date: new Date(created).toISOString(),
             user: userCode(account),

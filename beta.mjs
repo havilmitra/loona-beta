@@ -1,3 +1,4 @@
+import {dashboard,usage} from "./analytics.mjs";
 import {compare,models,localQwen} from "./comparison.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
@@ -111,6 +112,10 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
           return res
             .status(403)
             .json({ error: "Only the beta owner can access this feature." });
+        if(action==="dashboard"){
+          if(![7,30,90].includes(req.body.days))return res.status(400).json({error:"Invalid dashboard period."});
+          return res.json(dashboard(db,req.body.days))
+        }
         if(["compare","qwenInput","qwenSave"].includes(action)){
           const {entry,confirmed}=req.body;
           if(!Number.isSafeInteger(entry)||confirmed!==true)return res.status(400).json({error:"Confirm the comparison first."});
@@ -120,7 +125,7 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
           if(action!=="compare"){
             const result=localQwen(row,action==="qwenInput"?undefined:req.body.answer??null);
             if(!result)return res.status(409).json({error:"Invalid answer or a Qwen result already exists. Refresh the log."});
-            if(result.review)qaLog.save(entry,result.review);
+            if(result.review){qaLog.save(entry,result.review);usage(result.review.answers.qwen.model,"Local comparison",true)}
             return res.json(result);
           }
           comparing.add(entry);

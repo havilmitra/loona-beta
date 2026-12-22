@@ -1,3 +1,4 @@
+import { usage } from "./analytics.mjs";
 import { randomInt } from "node:crypto";
 import * as claude from "./claude.mjs";
 import * as gemini from "./gemini.mjs";
@@ -26,36 +27,45 @@ export function original(model) {
 
 async function generate(name, { rules, history, prompt }, signal) {
   if (name === "qwen") {
-    const messages = [
-      { role: "system", content: rules },
-      ...history.map((m) =>
-        m.type === "user"
-          ? { role: "user", content: m.text }
-          : { role: "assistant", content: m.response.join("") },
-      ),
-      { role: "user", content: prompt },
-    ];
-    const r = await fetch(endpoint.replace(/\/$/, "") + "/chat/completions", {
-      method: "POST",
-      redirect: "error",
-      signal,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + qwenKey,
-      },
-      body: JSON.stringify({
-        model: qwenModel,
-        messages,
-        max_tokens: 2048,
-        temperature: 0.65,
-      }),
-    });
-    if (!r.ok) throw Error();
-    const data = await r.json();
-    if (data.model !== qwenModel) throw Error();
-    const first = data.choices?.[0];
-    if (first?.finish_reason !== "stop") throw Error();
-    return first.message.content;
+    try {
+      const messages = [
+        { role: "system", content: rules },
+        ...history.map((m) =>
+          m.type === "user"
+            ? { role: "user", content: m.text }
+            : { role: "assistant", content: m.response.join("") },
+        ),
+        { role: "user", content: prompt },
+      ];
+      const r = await fetch(endpoint.replace(/\/$/, "") + "/chat/completions", {
+        method: "POST",
+        redirect: "error",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + qwenKey,
+        },
+        body: JSON.stringify({
+          model: qwenModel,
+          messages,
+          max_tokens: 2048,
+          temperature: 0.65,
+        }),
+      });
+      if (!r.ok) throw Error();
+      const data = await r.json();
+      if (data.model !== qwenModel) throw Error();
+      const first = data.choices?.[0];
+      if (first?.finish_reason !== "stop") throw Error();
+      usage(qwenModel, "Comparison", true, {
+        input: data.usage?.prompt_tokens,
+        output: data.usage?.completion_tokens,
+      });
+      return first.message.content;
+    } catch (e) {
+      usage(qwenModel, "Comparison", false);
+      throw e;
+    }
   }
   const session =
     name === "claude" ? claude.claudeSession : gemini.geminiSession;
@@ -82,7 +92,11 @@ async function score(question, snapshot, answers, signal) {
   };
   const { responseText } = await claude
     .claudeSession(rubric, [])
-    .promptWithMeta(JSON.stringify(input), { signal, maxTokens: 1200 });
+    .promptWithMeta(JSON.stringify(input), {
+      signal,
+      maxTokens: 1200,
+      kind: "Scoring",
+    });
   const result = JSON.parse(
     responseText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ""),
   );

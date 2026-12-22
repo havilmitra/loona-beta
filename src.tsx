@@ -2391,7 +2391,7 @@ function PreviewInfo({ provider }) {
         email.
       </p>
       <h3>Beta question review</h3>
-      <p>Beta admins can search and export completed Ask Loona questions and answers for quality analysis. For quality comparisons, the admin may send a question, the original chart prompt and relevant history to Google Gemini, Anthropic and Qwen running in the admin browser or on Loona’s Qwen server. Claude may score the answers. The log includes this context, comparisons, a user code, time, AI model and response time. Text can identify you. Entries expire after 90 days. Clearing chat or deleting your account removes the live log entries. Exports and backups may retain copies.</p>
+      <p>Beta admins can search and export submitted Ask Loona questions (including failed and declined messages) and answers for quality analysis. For quality comparisons, the admin may send a question, the original chart prompt and relevant history to Google Gemini, Anthropic and Qwen running in the admin browser or on Loona’s Qwen server. Claude may score the answers. Loona also counts app interactions in five-minute intervals and records AI request totals, token usage and failures for 90 days. The log includes this context, comparisons, a user code, time, AI model and response time. Text can identify you. Entries expire after 90 days. Clearing chat or deleting your account removes the live log entries. Exports and backups may retain copies.</p>
       <h3>Other services</h3>
       <p>
         When email delivery is enabled, Resend processes your email address and
@@ -2885,6 +2885,19 @@ function WebApp() {
       ? { id: account.id, chat: account.chat }
       : undefined;
   }, [tab, account?.id, account?.chat]);
+  useEffect(()=>{
+    if(!account?.beta || setup==="beta" || (adminRoute && account.admin))return;
+    let last=0;
+    function touch(){
+      if(document.hidden||Date.now()-last<60000)return;
+      last=Date.now();
+      request("activity",{}).catch(()=>{});
+    }
+    const events=["pointerdown","keydown","visibilitychange","scroll"];
+    touch();
+    events.forEach(e=>document.addEventListener(e,touch,{passive:true}));
+    return ()=>events.forEach(e=>document.removeEventListener(e,touch));
+  },[account?.id,setup==="beta"]);
   const daily = useDaily(account, d, request);
   useEffect(() => {
     if (account?.admin && adminRoute) showSetup("beta");

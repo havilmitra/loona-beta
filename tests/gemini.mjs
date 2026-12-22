@@ -146,7 +146,7 @@ try {
   assert.doesNotMatch(forecast,/chart cannot confirm|exactly two/);
   assert.equal(sent.at(-1).generationConfig.temperature,0.65);
   const page = log.page({});
-  assert.equal(page.total, 4);
+  assert.equal(page.total, 8);
   assert.equal(page.rows[0].question, businessQuestion);
   assert.equal(page.rows[0].answer, reply.at(-1).answer);
   assert.equal(log.page({search:"yes?"}).total,1);

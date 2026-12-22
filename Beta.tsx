@@ -1,3 +1,4 @@
+import { Dashboard } from "./Dashboard";
 import { QaReview } from "./QaReview";
 import React, { useState, useEffect } from "react";
 import { Button } from "./button";
@@ -50,18 +51,39 @@ export function BetaPanel({ account, request, close }) {
       hour: "numeric",
       minute: "2-digit",
     });
-  return (
+  const [desktop, wide] = useState(
+    () => matchMedia("(min-width: 960px)").matches,
+  );
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 960px)");
+    const change = () => wide(mq.matches);
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+  }, []);
+  const content = (
     <div className="betaPanel">
-      <button className="link" onClick={close}>
-        <ChevronLeft size={18} /> Back to Loona
-      </button>
-      <h1>{admin ? "Beta admin" : "Beta feedback"}</h1>
-      {admin && <button className="link" aria-expanded={review} onClick={()=>showReview(!review)}>
-        {review ? "Back to invites and feedback" : "Question & answer log"}
-      </button>}
-      {admin && review && <QaReview id={account.id} request={request}/>}
+      {(!admin || !desktop) && (
+        <>
+          <button className="link" onClick={close}>
+            <ChevronLeft size={18} /> Back to Loona
+          </button>
+          <h1>{admin ? "Beta admin" : "Beta feedback"}</h1>
+          {admin && (
+            <button
+              className="link"
+              aria-expanded={review}
+              onClick={() => showReview(!review)}
+            >
+              {review
+                ? "Back to invites and feedback"
+                : "Question & answer log"}
+            </button>
+          )}
+          {admin && review && <QaReview id={account.id} request={request} />}
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
-      {review ? null : !admin ? (
+      {review && !desktop ? null : !admin ? (
         <article>
           <h2>How’s Loona working for you?</h2>
           <p>
@@ -233,5 +255,12 @@ export function BetaPanel({ account, request, close }) {
         </>
       )}
     </div>
+  );
+  return admin && desktop ? (
+    <Dashboard account={account} request={request} close={close}>
+      {content}
+    </Dashboard>
+  ) : (
+    content
   );
 }

@@ -126,7 +126,8 @@ try {
       /SecretName|London|1990-05-03|test-sonnet/,
     );
   }
-  assert.equal(log.page({}).total, 2);
+  assert.equal(log.page({}).total, 6);
+  assert.equal(log.page({}).rows.filter(r=>r.status==="failed").length,4);
   assert.ok(log.page({}).rows.every((r) => r.model === "claude-sonnet-5-6"));
   console.log(
     "Sonnet simulated Free and Pro, context, privacy, model logging and refunds passed",

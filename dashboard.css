@@ -1,0 +1,432 @@
+main:has(.dash) {
+  max-width: none;
+  padding: 0;
+  background: #f7f7fb;
+}
+.dash {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  min-height: 100vh;
+  color: #252338;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.dash aside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 17px 22px;
+  background: #251e3b;
+  color: #e1d9f3;
+  overflow: auto;
+}
+.dLogo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 32px var(--serif);
+  color: white;
+  padding: 0 10px;
+  letter-spacing: -1px;
+}
+.dLogo img {
+  border-radius: 13px;
+}
+.dash aside > small {
+  font-weight: 650;
+  letter-spacing: 2px;
+  font-size: 10px;
+  color: #b8aacc;
+  margin: 44px 13px 13px;
+}
+.dash aside button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-radius: 11px;
+  margin: 3px 0;
+  padding: 14px 12px;
+  font-weight: 550;
+  color: #dbd3eb;
+  text-align: left;
+}
+.dash aside button:hover {
+  background: #3a3051;
+}
+.dash aside [aria-current="page"] {
+  background: #594280;
+  color: white;
+}
+.dSky {
+  margin-top: auto;
+  position: relative;
+  overflow: hidden;
+  height: 180px;
+  color: #cebafa;
+  font-size: 22px;
+  isolation: isolate;
+}
+.dSky span {
+  position: absolute;
+  left: 120px;
+  top: 55px;
+  color: #ffdcb4;
+}
+.dSky:before,
+.dSky:after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  z-index: -1;
+}
+.dSky:before {
+  width: 110px;
+  height: 110px;
+  left: 55px;
+  top: 13px;
+  box-shadow: -22px 16px 0 #745699;
+  background: transparent;
+}
+.dSky:after {
+  border: 1px solid #a38dc9;
+  width: 188px;
+  height: 48px;
+  transform: rotate(-29deg);
+  top: 56px;
+  left: -4px;
+}
+.desk {
+  width: 100%;
+  max-width: 1650px;
+  margin: 0 auto;
+  padding: 30px clamp(22px, 3vw, 56px) 50px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.desk h1 {
+  margin: 0 0 6px;
+  font-size: 36px;
+}
+.desk .panel h2 {
+  margin: 0;
+  font: 650 17px "DM Sans Variable";
+  letter-spacing: -0.4px;
+}
+.desk small,
+.datesD,
+.legendD {
+  color: #716c82;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.rowD,
+.controlsD,
+.switchD,
+.dStats,
+.dGrid,
+.topicsD,
+.modelD {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.controlsD,
+.switchD {
+  padding: 4px;
+  border: 1px solid #e5e2ef;
+  border-radius: 12px;
+  background: white;
+  gap: 2px;
+  color: #716881;
+}
+.controlsD > svg {
+  margin: 0 7px;
+}
+.desk :is(.controlsD, .switchD) button {
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.desk :is(.controlsD, .switchD) button:hover {
+  background: #f5f2fc;
+}
+.desk :is(.controlsD, .switchD) [aria-pressed="true"] {
+  color: #6546a5;
+  background: #eee8fb;
+}
+.switchD {
+  padding: 3px;
+  background: #f6f5fa;
+  border: none;
+}
+.desk .switchD button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.panel,
+.dash .betaPanel article,
+.dash .betaPanel .inviteForm {
+  padding: 21px 22px;
+  min-width: 0;
+  background: white;
+  border: 1px solid #e8e6ef;
+  border-radius: 18px;
+  box-shadow: 0 3px 9px #29205e04;
+}
+.dStats,
+.dGrid {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+.dStats .panel {
+  padding: 18px 20px;
+}
+.dStats .rowD {
+  color: #524d65;
+  font-weight: 550;
+  font-size: 13px;
+}
+.dStats .panel > b {
+  display: block;
+  font-size: 32px;
+  letter-spacing: -1px;
+  margin: 6px 0 0;
+}
+.dStats svg {
+  color: #7555b9;
+}
+.dStats section:nth-child(2) svg {
+  color: #d18665;
+}
+.dStats section:nth-child(3) svg {
+  color: #3c958a;
+}
+.dGrid {
+  grid-template-columns: minmax(0, 1.46fr) minmax(310px, 1fr);
+}
+.trendD {
+  display: flex;
+  height: 170px;
+  gap: 7px;
+}
+.trendD > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: end;
+  font-size: 11px;
+  color: #757087;
+  padding: 2px 0;
+}
+.trendD svg {
+  flex: 1;
+  min-width: 0;
+  cursor: crosshair;
+}
+.legendD {
+  margin: 13px 0 6px;
+}
+.datesD {
+  padding-left: 23px;
+  font-size: 11px;
+}
+.panel i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin: 0 6px 0 0;
+  background: #7959b3;
+}
+.topicsD {
+  min-height: 204px;
+  gap: 16px;
+  justify-content: space-evenly;
+}
+.topicsD > div + div {
+  width: 54%;
+  max-width: 240px;
+}
+.topicsD .rowD {
+  font-size: 12px;
+  margin: 7px 0;
+  gap: 3px;
+}
+.ringD {
+  width: 40%;
+  max-width: 165px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.ringD div {
+  width: 74%;
+  height: 74%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: white;
+}
+.ringD b {
+  font-size: 24px;
+}
+.heatD {
+  display: grid;
+  grid-template-columns: 32px repeat(24, 1fr);
+  gap: 4px;
+  margin: 14px 0;
+  color: #726d81;
+  font-size: 11px;
+}
+.heatD div {
+  border-radius: 3px;
+  min-height: 15px;
+}
+.heatD div:hover {
+  outline: 2px solid #563599;
+}
+.panel small i {
+  border-radius: 2px;
+  margin: 0 1px;
+}
+.usageD {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 13px 0;
+  gap: 10px;
+}
+.usageD div {
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: #f7f6fc;
+}
+.usageD b {
+  display: block;
+  font-size: 21px;
+}
+.desk .rowD > button,
+.desk td button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #7052ab;
+  font-weight: 600;
+  font-size: 13px;
+}
+.desk table {
+  width: 100%;
+  text-align: left;
+  margin: 15px 0;
+  font-size: 13px;
+}
+.desk td,
+.desk th {
+  padding: 12px;
+  border-bottom: 1px solid #eeeaf5;
+}
+.desk th {
+  background: #f7f5fc;
+  color: #695c7e;
+}
+.recentD {
+  display: grid;
+  grid-template-columns: 115px 1fr 150px 60px 20px;
+  gap: 15px;
+  align-items: center;
+  padding: 13px 0;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid #edeaf4;
+}
+.recentD span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recentD:hover,
+.desk td button:hover {
+  color: #7655c6;
+  background: #faf8ff;
+}
+.modelD {
+  margin: 14px 0;
+}
+.modelD meter {
+  width: 40%;
+  margin-left: auto;
+}
+.dash .qaReview form,
+.dash .inviteForm form {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.dash .qaReview form button,
+.dash .inviteForm form button {
+  width: auto;
+  flex: none;
+}
+.dash .qaReview .compareBox {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+.dash .compareBox > :not(section) {
+  grid-column: 1/-1;
+}
+.dash .compareCard {
+  padding: 16px;
+  border-radius: 12px;
+  background: #faf9fd;
+  border: 1px solid #ece8f6;
+}
+.dash .qaReview article summary {
+  font-size: 16px;
+}
+.dash .betaPanel .localQwen input {
+  width: auto;
+}
+@media (max-width: 1160px) {
+  .dash {
+    grid-template-columns: 182px minmax(0, 1fr);
+  }
+  .desk {
+    padding: 24px 18px;
+    gap: 13px;
+  }
+  .dStats,
+  .dGrid {
+    gap: 10px;
+  }
+  .panel,
+  .dStats .panel {
+    padding: 15px;
+  }
+  .dGrid {
+    grid-template-columns: 1.25fr 1fr;
+  }
+  .dStats .rowD {
+    font-size: 12px;
+  }
+  .desk .panel h2 {
+    font-size: 15px;
+  }
+  .heatD {
+    gap: 2px;
+  }
+  .topicsD {
+    gap: 8px;
+  }
+}
+.usageD.windowsD {grid-template-columns:repeat(4,1fr)}

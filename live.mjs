@@ -2,6 +2,7 @@ import { timing, timingPrompt, checkedTiming } from "./timing.mjs";
 import { hosted, sessionFor, model } from "./provider.mjs";
 import {
   chartFocus,
+  readingQuestion,
   contextFor,
   chatStyle,
   splitSummary,
@@ -146,7 +147,7 @@ export function installAI(app, plans, qaLog) {
           )
         )
           return res.sendStatus(400);
-        prompt = clean(extra.at(-1).content).slice(0, 1000);
+        prompt = readingQuestion(clean(extra.at(-1).content).slice(0, 1000));
         if (!prompt) return res.sendStatus(400);
         const saved = JSON.parse(req.account.chat || "[]");
         const question = { role: "user", content: prompt };
@@ -284,6 +285,19 @@ export function installAI(app, plans, qaLog) {
         return res
           .status(ticket.status)
           .json({ error: ticket.status === 402 ? "quota" : "busy" });
+      let finish;
+      if (kind === "chat" && qaLog) {
+        try {
+          finish = qaLog.start(
+            req.account.id,
+            extra.at(-1).content.trim().slice(0, 1000),
+            model,
+            started,
+          );
+        } catch {
+          console.warn("Could not log question");
+        }
+      }
       const cancel = new AbortController();
       res.on("close", () => cancel.abort());
       try {
@@ -328,12 +342,14 @@ export function installAI(app, plans, qaLog) {
             };
             const { responseText: text, stopReason } =
               await session.promptWithMeta(prompt, {
+                kind,
                 maxTokens:
                   kind === "chat" ? 2048 : kind === "daily" ? 128 : 768,
                 temperature: 0.65,
                 topP: 0.9,
                 signal: cancel.signal,
-                onTextChunk: kind === "chat" && !annual ? streamChat : undefined,
+                onTextChunk:
+                  kind === "chat" && !annual ? streamChat : undefined,
               });
             if (stopReason === "maxTokens")
               throw Error("Incomplete generation");
@@ -361,7 +377,12 @@ export function installAI(app, plans, qaLog) {
               try {
                 const recap = await session.promptWithMeta(
                   "Summarize only your last answer in ONE natural sentence with its main recommendation. Keep uncertainty intact. Never predict an outcome or state what will or will not happen. No heading, label, quotation marks or new advice.",
-                  { maxTokens: 140, temperature: 0.25, signal: cancel.signal },
+                  {
+                    kind: "Summary",
+                    maxTokens: 140,
+                    temperature: 0.25,
+                    signal: cancel.signal,
+                  },
                 );
                 const line = recap.responseText
                   .trim()
@@ -416,26 +437,16 @@ export function installAI(app, plans, qaLog) {
           }
         });
         if (cancel.signal.aborted || res.destroyed) throw Error("Canceled");
-        if (answer === null) send({ error: "astrology_only" });
-        else {
+        if (answer === null) {
+          finish?.("declined");
+          send({ error: "astrology_only" });
+        } else {
           ticket?.finish(true);
-          if (kind === "chat" && qaLog) {
-            try {
-              qaLog.record(
-                req.account.id,
-                extra.at(-1).content.trim().slice(0, 1000),
-                answer,
-                model,
-                started,
-                { rules, history, prompt },
-              );
-            } catch {
-              console.warn("Could not save Q&A log entry");
-            }
-          }
+          finish?.("answered", answer, { rules, history, prompt });
           send({ answer });
         }
       } catch (e) {
+        finish?.(cancel.signal.aborted ? "cancelled" : "failed");
         if (!cancel.signal.aborted) {
           console.warn("AI generation failed", e.name);
           send({ error: true });
