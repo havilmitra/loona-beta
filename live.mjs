@@ -427,6 +427,7 @@ export function installAI(app, plans, qaLog) {
                 answer,
                 model,
                 started,
+                { rules, history, prompt },
               );
             } catch {
               console.warn("Could not save Q&A log entry");

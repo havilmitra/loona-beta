@@ -120,11 +120,23 @@ try {
   await t.locator("nav").getByText("Ask Loona").click();
   await t.getByText(/Beta admins can review/).waitFor();
   assert.equal((await post(t,"beta",{id:tester,action:"qa",bulk:true})).status(),403);
+  assert.equal((await post(t,"beta",{id:tester,action:"compare",entry:1,confirmed:true})).status(),403);
   const log=createQaLog(db);
   log.record(tester,"=2+3","A sample answer","demo",Date.now());
   log.record(tester,"Another question","Second reading","demo",Date.now());
+  const stored=log.page({}).rows[0];
+  log.save(stored.id,{answers:{
+    claude:{model:"claude-sonnet-5-6",answer:"Second reading",original:true},
+    qwen:{model:"Qwen3-4B-Instruct-2507",answer:"Trial alternate"},
+    gemini:{model:"gemini-test",answer:"Second alternate"}},
+    scores:Object.fromEntries(["claude","qwen","gemini"].map((name,index)=>[name,{direct:43-index,context:26,focus:16,total:85-index,reason:"Responds to the timing question."}])),judge:"test judge"});
   await a.getByText("Question & answer log").click();
   await a.getByText("2 exchanges").waitFor();
+  await a.getByText("Another question").click();
+  await a.getByText("Trial alternate").waitFor();
+  await a.getByText("85/100",{exact:true}).waitFor();
+  assert.equal(await a.locator(".scoreReason meter").count(),3);
+  await a.locator(".qaReview").screenshot({path:"scratch/comparison.png"});
   await a.getByLabel("Search questions and answers").fill("sample");
   await a.getByLabel("Search log").click();
   await a.getByText("1 exchange",{exact:true}).waitFor();

@@ -8,6 +8,129 @@ function csvField(value) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
+const names = { claude: "Claude", qwen: "Qwen", gemini: "Gemini" };
+const keys = Object.keys(names);
+function answers(row) {
+  const source =
+    keys.find((k) => row.model.toLowerCase().includes(k)) || "original";
+  return (
+    row.review?.answers || {
+      [source]: { answer: row.answer, original: true, model: row.model },
+    }
+  );
+}
+
+function Comparison({ row, models, run, busy }) {
+  const [message, setMessage] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const replies = answers(row),
+    scores = row.review?.scores || {};
+  const missing = keys.filter((k) => models[k] && !replies[k]);
+  const canRun =
+    missing.length > 0 || (models.claude && !Object.keys(scores).length);
+  async function start() {
+    const targets = missing.map((k) => names[k]).join(", ");
+    if (
+      !window.confirm(
+        (targets
+          ? "Send " +
+            (row.hasContext
+              ? "the saved prompt, chart and conversation context"
+              : "this question") +
+            " to " +
+            targets +
+            "? "
+          : "") +
+          (models.claude
+            ? "Claude will receive the available answers and context for scoring. "
+            : "") +
+          "Only proceed if authorized to share this text. API charges may apply.",
+      )
+    )
+      return;
+    setWaiting(true);
+    setMessage("");
+    try {
+      const result = await run(row.id);
+      setMessage(result.errors.join(" "));
+    } catch (e) {
+      setMessage(e.message);
+    } finally {
+      setWaiting(false);
+    }
+  }
+  return (
+    <div className="compareBox">
+      <small>
+        {row.hasContext
+          ? "Saved chart prompt and chat context"
+          : "Older entry · Alternatives use the question alone. The original may have had extra context."}
+      </small>
+      {replies.original && <p className="whitespace-pre-wrap">{row.answer}</p>}
+      {keys.map((k) => {
+        const a = replies[k],
+          score = scores[k];
+        return (
+          <section className="compareCard" key={k}>
+            <div className="between">
+              <b>
+                {names[k]}
+                {a?.original ? " · Delivered" : ""}
+              </b>
+              <strong>
+                {score
+                  ? score.total + "/100"
+                  : a
+                    ? "Unscored"
+                    : models[k]
+                      ? "Ready"
+                      : "Disconnected"}
+              </strong>
+            </div>
+            {a && (
+              <>
+                <small>{a.model}</small>
+                {score && (
+                  <div className="scoreReason">
+                    <meter
+                      value={score.total}
+                      min={0}
+                      max={100}
+                      aria-label={names[k] + " relevance"}
+                    />
+                    <small>
+                      Direct {score.direct}/50 · Context {score.context}/30 ·
+                      Focus {score.focus}/20
+                    </small>
+                    {score.reason}
+                  </div>
+                )}
+                <p className="whitespace-pre-wrap">{a.answer}</p>
+              </>
+            )}
+          </section>
+        );
+      })}
+      {row.review?.judge && (
+        <small>
+          Scored by {row.review.judge} with model names hidden. Relevance is an
+          estimate, not a fact check.
+        </small>
+      )}
+      {canRun && (
+        <Button disabled={busy} onClick={start}>
+          {waiting
+            ? "Comparing…"
+            : missing.length
+              ? "Compare answers"
+              : "Score answers"}
+        </Button>
+      )}
+      {message && <p role="alert">{message}</p>}
+    </div>
+  );
+}
+
 export function QaReview({ id, request }) {
   const [input, edit] = useState(""),
     [filter, setFilter] = useState("");
@@ -34,6 +157,26 @@ export function QaReview({ id, request }) {
   useEffect(() => {
     void load("");
   }, [id]);
+  async function run(entry) {
+    setBusy(true);
+    try {
+      const result = await request("beta", {
+        id,
+        action: "compare",
+        entry,
+        confirmed: true,
+      });
+      setPage((p) => ({
+        ...p,
+        rows: p.rows.map((r) =>
+          r.id === entry ? { ...r, review: result.review } : r,
+        ),
+      }));
+      return result;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function download() {
     setBusy(true);
     setError("");
@@ -48,13 +191,31 @@ export function QaReview({ id, request }) {
         "elapsed",
       ];
       const lines = [
-        "\uFEFFID,Answered (UTC),User code,Question,Answer,Model,Response time (ms)\r\n",
+        "\uFEFFID,Answered (UTC),User code,Question,Answer,Model,Response time (ms),Context,Judge,Claude model,Claude answer,Claude relevance,Claude reason,Qwen model,Qwen answer,Qwen relevance,Qwen reason,Gemini model,Gemini answer,Gemini relevance,Gemini reason\r\n",
       ];
       let cursor = null;
       do {
         const result = await get(filter, cursor, true);
         for (const row of result.rows)
-          lines.push(fields.map((f) => csvField(row[f])).join(",") + "\r\n");
+          lines.push(
+            [
+              ...fields.map((f) => row[f]),
+              row.hasContext ? "saved" : "question only",
+              row.review?.judge || "",
+              ...keys.flatMap((k) => {
+                const a = answers(row)[k],
+                  score = row.review?.scores?.[k];
+                return [
+                  a?.model || "",
+                  a?.answer || "",
+                  score?.total ?? "",
+                  score?.reason || "",
+                ];
+              }),
+            ]
+              .map(csvField)
+              .join(",") + "\r\n",
+          );
         cursor = result.next;
       } while (cursor);
       const link = document.createElement("a");
@@ -74,9 +235,9 @@ export function QaReview({ id, request }) {
   return (
     <section className="qaReview">
       <p>
-        Completed Ask Loona conversations from the last 90 days. Messages may
-        contain personal details. Keep exports private and delete them after
-        review.
+        Compare answers on demand. No user credits are spent. Completed Ask
+        Loona conversations from the last 90 days. Messages may contain personal
+        details. Keep exports private and delete them after review.
       </p>
       <form
         onSubmit={(e) => {
@@ -87,7 +248,7 @@ export function QaReview({ id, request }) {
         <input
           type="search"
           aria-label="Search questions and answers"
-          placeholder="Search questions and answers"
+          placeholder="Question, answer or user ID"
           maxLength={150}
           value={input}
           onChange={(e) => edit(e.target.value)}
@@ -131,15 +292,37 @@ export function QaReview({ id, request }) {
                 : "New questions and answers will appear here."}
             </p>
           )}
+          <small>
+            {keys
+              .map(
+                (k) =>
+                  names[k] + (page.models[k] ? " configured" : " disconnected"),
+              )
+              .join(" · ")}
+          </small>
           {page.rows.map((row) => (
             <article key={row.id}>
               <small>
-                {new Date(row.date).toLocaleString()} · {row.user}
+                {new Date(row.date).toLocaleString()} · User ID {row.user}
               </small>
               <details>
                 <summary>{row.question}</summary>
-                <p className="whitespace-pre-wrap">{row.answer}</p>
+                <Comparison
+                  row={row}
+                  models={page.models}
+                  run={run}
+                  busy={busy}
+                />
               </details>
+              {row.review && (
+                <div className="scoreStrip">
+                  {keys.map((k) => (
+                    <span key={k}>
+                      {names[k]} {row.review.scores[k]?.total ?? "—"}
+                    </span>
+                  ))}
+                </div>
+              )}
               <small>
                 {row.model} · {(row.elapsed / 1000).toFixed(1)} s
               </small>

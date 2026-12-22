@@ -1,3 +1,4 @@
+import {compare,models} from "./comparison.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 
@@ -64,6 +65,7 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
       ? db.prepare("DELETE" + where).run(...args).changes === 1
       : !!db.prepare("SELECT 1" + where).get(...args);
   }
+  const comparing=new Set();
   function install(app, qaLog) {
     app.post(
       "/api/invite-check",
@@ -87,7 +89,7 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
         keyGenerator: (r) => r.token,
         message: { error: "Try again in a minute." },
       }),
-      (req, res) => {
+      async (req, res) => {
         const { id, action, email, message } = req.body ?? {};
         if (!req.account || req.account.id !== id)
           return res.status(401).json({ error: "Sign in again." });
@@ -109,9 +111,23 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
           return res
             .status(403)
             .json({ error: "Only the beta owner can access this feature." });
+        if(action==="compare"){
+          const {entry,confirmed}=req.body;
+          if(!Number.isSafeInteger(entry)||confirmed!==true)return res.status(400).json({error:"Confirm the comparison first."});
+          const row=qaLog.entry(entry);
+          if(!row)return res.status(404).json({error:"This exchange is no longer available."});
+          if(comparing.has(entry)||comparing.size>=2)return res.status(409).json({error:"Comparison in progress. Try again shortly."});
+          comparing.add(entry);
+          try{
+            const result=await compare(row,review=>qaLog.save(entry,review),()=>member(id)?.owner&&qaLog.entry(entry));
+            return res.json(result);
+          }catch{
+            return res.status(409).json({error:"Cannot save this comparison. Refresh the log."});
+          }finally{comparing.delete(entry)}
+        }
         if (action === "qa") {
           const page = qaLog.page(req.body);
-          return page ? res.json(page) : res.status(400).json({ error: "Invalid log filter." });
+          return page ? res.json({...page,models}) : res.status(400).json({ error: "Invalid log filter." });
         }
         let invite;
         if (action === "invite") {

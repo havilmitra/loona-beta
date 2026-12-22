@@ -52,3 +52,10 @@
 .qaReview .link { display:inline-flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
 .qaReview button:disabled { opacity:.45; }
 .qaReview article small:last-child { margin-bottom:0; }
+.compareCard { border-top:1px solid #e8e1f3;padding:12px 0; }
+.compareCard strong,.scoreStrip span {color:#5b408e;font-size:13px;}
+.scoreStrip {display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;}
+.scoreStrip span {padding:4px 8px;border-radius:12px;background:#f2edfc;}
+.scoreReason {padding:12px;background:#f6f3fc;border-radius:14px;font-size:14px;line-height:1.5;}
+.scoreReason meter {display:block;width:100%;accent-color:#7153a8;}
+.compareCard p {color:#332a42;}
