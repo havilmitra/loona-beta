@@ -117,13 +117,38 @@ export function splitSummary(text) {
 export const scopeNotice =
   "I can read your chart for questions about love, work or what’s ahead. Try “Will I find love this year?” No question used.";
 
+// Normalize intent for chart selection only. Preserve the original chat text.
+export function readingQuestion(text = "") {
+  return text
+    .trim()
+    .replace(
+      /\b(get|become|be) rick(?=\s*(?:[?.!]*$|this year\b|next year\b|in 20\d\d\b))/g,
+      "$1 rich",
+    );
+}
+export function continuesReading(text) {
+  return (
+    /^(?:why|when|how soon|and then|next year|this year|which month|what about (?:that|me|next year|this year)|when (?:exactly|will (?:it|that) happen)|tell me more|go deeper|explain(?: that)?|can you elaborate|what else|yes|continue)[?.! ]*$/i.test(
+      text.trim(),
+    ) ||
+    /^(?:and |what about |how about |how does that|what does that|does that|why (?:is|would|does) (?:it|that)\b)/i.test(
+      text.trim(),
+    )
+  );
+}
+export const financeTopic =
+  /\b(?:money|financ(?:ial(?:ly)?|es?)|wealth(?:y)?|income|rich(?:er|est)?|salary|savings|millionaire|earnings)\b/i;
+
 const relationships =
   /\b(?:love|dating|first date|romance|romantic|relationships?|partners?|wife|husband|spouse|soul ?mate|girlfriend|boyfriend|crush|ex|marriage|(?:re)?marry|(?:re)?married|remarriage|wedding|engaged|engagement|propose|proposal|divorce|break ?up|reconcile|reconnect|single|the one for me|meet (?:someone|somebody|the one)|get back together|come back|meant to be|attraction|compatibility)\b/i;
 const career =
   /\b(?:career|work|jobs?|raise|interview|promotion|promoted|business|startup|profession|employment|hired|resign|quit|discipline|boundaries|commitment|structure)\b/i;
 // Select only placements the chart engine considers reliable.
 export function chartFocus(targets, question, previous = "", transit = "") {
+  question = readingQuestion(question);
+  previous = readingQuestion(previous);
   const topics = [
+    [financeTopic, "Jupiter"],
     [relationships, "Venus"],
     [career, "Saturn"],
     [/\b(money|values|finances?|wealth)\b/i, "Venus"],

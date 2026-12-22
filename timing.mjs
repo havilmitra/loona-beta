@@ -1,5 +1,10 @@
 import { aspect, formatPoint, position, signs } from "./astro.mjs";
-import { chartFocus } from "./conversation.mjs";
+import {
+  chartFocus,
+  financeTopic,
+  readingQuestion,
+  continuesReading,
+} from "./conversation.mjs";
 
 const day = 86400000;
 const cache = new Map();
@@ -19,11 +24,7 @@ const themes = [
     "relationships",
     ["Venus", "Moon", "Saturn", "Mars"],
   ],
-  [
-    /\b(finances?|money|wealth|income|salary|savings)\b/i,
-    "money",
-    ["Venus", "Jupiter", "Saturn"],
-  ],
+  [financeTopic, "money", ["Venus", "Jupiter", "Saturn"]],
 ];
 function period(text, today) {
   const y = today.getUTCFullYear();
@@ -56,19 +57,20 @@ function samples(year) {
 const month = (t) =>
   new Date(t).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" });
 export function timing(natal, question, previous = "", today = new Date()) {
-  const follow =
-    /^(?:and\b|what about|how about|when\b|which month|why\b|go deeper|tell me more|explain|can you elaborate|what else|next year|this year)/i.test(
-      question.trim(),
-    );
+  question = readingQuestion(question);
+  previous = readingQuestion(previous);
+  const follow = continuesReading(question);
+  const find = (q) => themes.find(([re]) => re.test(q));
+  const sameTopic = !find(question) || find(previous) === find(question);
   const year =
     period(question, today) ??
     (follow &&
+    sameTopic &&
     !/\b(today|week|month ahead|next month|tomorrow)\b/i.test(question)
       ? period(previous, today)
       : undefined);
   if (!year) return null;
-  const find = (q) => themes.find(([re]) => re.test(q));
-  const theme = find(question) || (follow && find(previous));
+  const theme = find(question) || (follow && sameTopic && find(previous));
   const focus = chartFocus(
     natal.targets,
     question,
@@ -300,7 +302,12 @@ export function timingReading(plan) {
         ? "links " + movers[h.moving] + " with " + area
         : "puts extra emphasis on " + area;
     parts.push(
-      "### " + h.month + " · " + area.charAt(0).toUpperCase() + area.slice(1),
+      "### " +
+        h.month +
+        " · " +
+        (area === "expansion" && pressure
+          ? "Limits on expansion"
+          : area.charAt(0).toUpperCase() + area.slice(1)),
       "**Transiting " +
         h.moving +
         " " +

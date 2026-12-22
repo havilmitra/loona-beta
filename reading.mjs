@@ -1,6 +1,11 @@
 import { timing, timingReading } from "./timing.mjs";
 import { chart, aspect, formatPoint, signs, dayInfo } from "./astro.mjs";
-import { chartFocus } from "./conversation.mjs";
+import {
+  chartFocus,
+  financeTopic,
+  readingQuestion,
+  continuesReading,
+} from "./conversation.mjs";
 
 const symbolism = {
   Sun: "identity and personal direction",
@@ -117,7 +122,7 @@ const topics = [
     "A placement can’t establish a hiring decision or promotion date.",
   ],
   [
-    /\b(money|finances?|wealth|income|rich)\b/i,
+    financeTopic,
     "Money and priorities",
     "Saturn",
     "Compare what feels rewarding now with what gives you stability later. One concrete way to do that is to put the cost of a decision beside the time and flexibility it would leave you.",
@@ -147,7 +152,7 @@ export function expandReading(person, history, answer, now = new Date()) {
     .filter((m) => m.role === "user")
     .slice(-5)
     .reverse()
-    .map((m) => m.content);
+    .map((m) => readingQuestion(m.content));
   const question = questions[0] || "";
   const anchor = new Date(history.at(-1)?.askedOn + " 12:00 UTC");
   const annual = timing(
@@ -158,13 +163,10 @@ export function expandReading(person, history, answer, now = new Date()) {
   );
   if (annual && Object.keys(targets).length) return timingReading(annual);
   // Inherit the previous subject only for a short continuation.
-  const followUp =
-    /^(?:why|when|how soon|what about|which month|tell me more|go deeper|explain|and |does that|how does that|what does that|yes|continue|what else)/i.test(
-      question,
-    );
-  const topic = (followUp ? questions : [question])
-    .map((q) => topics.find(([re]) => re.test(q)))
-    .find(Boolean);
+  const followUp = continuesReading(question);
+  const topic =
+    topics.find(([re]) => re.test(question)) ||
+    (followUp ? topics.find(([re]) => re.test(questions[1] || "")) : undefined);
   const names = Object.keys(targets);
   if (!names.length)
     return "Add your birth details in Profile to see a chart analysis.";
@@ -266,7 +268,20 @@ export function expandReading(person, history, answer, now = new Date()) {
       );
     }
   }
-  if (topic) parts.push("## " + topic[1], topic[3], topic[4]);
+  if (
+    topic?.[0] === financeTopic &&
+    /\bwhen\b/i.test(question) &&
+    /\b(rich|wealthy|millionaire)\b/i.test(question)
+  ) {
+    parts.push(
+      "## Wealth and timing",
+      "Your natal chart describes a pattern that stays with you. It can’t date a change in your net worth.",
+      [focus, second].includes("Jupiter") && [focus, second].includes("Saturn")
+        ? "Jupiter points to growth and Saturn to what lasts. A raise is one way to see the difference. Your income can rise immediately, but if your regular expenses rise just as fast, the amount you keep won’t change."
+        : "Earning more and building wealth can happen on different timelines. A practical marker is whether a better month leaves you with more savings after regular expenses.",
+      "Ask about a specific year to explore calculated transits around that goal.",
+    );
+  } else if (topic) parts.push("## " + topic[1], topic[3], topic[4]);
   else
     parts.push(
       "## What to look for",

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { chart, aspect, position } from "../astro.mjs";
-import { timing, timingPrompt, checkedTiming } from "../timing.mjs";
+import {
+  timing,
+  timingPrompt,
+  checkedTiming,
+  timingReading,
+} from "../timing.mjs";
 import { expandReading } from "../reading.mjs";
 const p = { date: "1990-05-03", time: "09:00", lat: 51.5, lon: 0 };
 const today = new Date("2026-12-31T12:00:00Z");
@@ -53,3 +58,42 @@ assert.doesNotMatch(
 );
 const valid = "Focus on " + plan.hits[0].month + " and " + plan.hits[1].month;
 assert.equal(checkedTiming(valid, plan), valid);
+
+const history = [
+  { role: "user", content: "How is my relationship next year?" },
+  { role: "assistant", content: "A relationship answer" },
+  { role: "user", content: "when will i get rick" },
+];
+const wealth = expandReading(
+  p,
+  history,
+  'I read "rick" as "rich." Jupiter and Saturn suggest gradual progress.',
+  today,
+);
+assert.match(wealth, /Wealth and timing/);
+assert.doesNotMatch(wealth, /Relationships|mutual compatibility|2027/);
+assert.equal(
+  timing(natal, "when will i get rick next year", "", today).topic,
+  "money",
+);
+assert.equal(timing(natal, "when will i get rich", ask, today), null);
+assert.equal(timing(natal, "what about money?", ask, today), null);
+assert.match(
+  expandReading(
+    p,
+    [
+      { role: "user", content: "my relationship" },
+      { role: "user", content: "when?" },
+    ],
+    "",
+    today,
+  ),
+  /Relationships/,
+);
+assert.match(
+  timingReading({
+    ...plan,
+    hits: [{ ...plan.hits[0], target: "Jupiter", tone: "pressure" }],
+  }),
+  /Limits on expansion/,
+);
