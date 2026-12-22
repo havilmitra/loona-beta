@@ -1,3 +1,4 @@
+import { timing, timingReading } from "./timing.mjs";
 import { chart, aspect, formatPoint, signs, dayInfo } from "./astro.mjs";
 import { chartFocus } from "./conversation.mjs";
 
@@ -140,13 +141,22 @@ const topics = [
 const word = (name) => new RegExp("\\b" + name + "\\b", "i");
 const signOf = (x) => signs[Math.floor(x / 30)];
 export function expandReading(person, history, answer, now = new Date()) {
-  const { targets, notes } = chart(person);
+  const natal = chart(person);
+  const { targets, notes } = natal;
   const questions = history
     .filter((m) => m.role === "user")
     .slice(-5)
     .reverse()
     .map((m) => m.content);
   const question = questions[0] || "";
+  const anchor = new Date(history.at(-1)?.askedOn + " 12:00 UTC");
+  const annual = timing(
+    natal,
+    question,
+    questions[1],
+    Number.isFinite(+anchor) ? anchor : now,
+  );
+  if (annual && Object.keys(targets).length) return timingReading(annual);
   // Inherit the previous subject only for a short continuation.
   const followUp =
     /^(?:why|when|how soon|what about|which month|tell me more|go deeper|explain|and |does that|how does that|what does that|yes|continue|what else)/i.test(

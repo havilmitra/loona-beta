@@ -1,3 +1,4 @@
+import { timing, timingPrompt } from "./timing.mjs";
 import { hosted, geminiSession, model as geminiModel } from "./gemini.mjs";
 import {
   chartFocus,
@@ -205,11 +206,18 @@ export function installAI(app, plans, qaLog) {
           focus.sign +
           ". Name this placement or another relevant verified natal placement early. Explain in plain language how its symbolism relates to this specific question, rather than just listing signs. For a follow-up, build on the last interpretation without repeating the introduction. Keep natal placements separate from current transits. Never invent houses, angles, timing or missing placements. If asked about an unavailable sign, explain the uncertainty. "
         : "The birth chart is unavailable. Ask for birth details. Never guess a placement. ";
+      const calendar = new Date(date + " 12:00 UTC");
+      const today =
+        Math.abs(+calendar - Date.now()) < 36 * 3600000 ? calendar : new Date();
+      const annual =
+        kind === "chat" &&
+        timing(natal, extra.at(-1).content, history.at(-2)?.text, today);
       const futureReading =
         kind === "chat" &&
-        /\b(?:will|when|chances|going to|this year|next year|how soon|which month)\b/i.test(
-          prompt,
-        );
+        (annual ||
+          /\b(?:will|when|chances|going to|how soon|which month)\b/i.test(
+            prompt,
+          ));
       const concise =
         futureReading &&
         /\b(?:i|me|my|we|our|us|he|she|they|marriage|love|career)\b/i.test(
@@ -220,26 +228,29 @@ export function installAI(app, plans, qaLog) {
           prompt,
         ) &&
         !/\?.+\?/.test(prompt);
-      if (concise) {
+      if (futureReading) {
         prompt =
           JSON.stringify(prompt) +
-          "\nReply in exactly two conversational sentences under 50 words total. First, say directly that the chart cannot confirm whether the specific event will happen in the time frame asked. Second, use one verified natal placement to describe a concrete sign of readiness in everyday life. Start that sentence with 'Your ' followed by the planet and sign. No predictions, seasons, months, dates, headings, recap or further caveats. Stop after the second sentence.";
-      } else if (futureReading) {
-        prompt =
-          "Give a birth-chart reading for this personal question: " +
-          JSON.stringify(prompt) +
-          "\nBegin with what the relevant natal placement suggests about the topic. Explain the possibilities and a concrete way to recognize them. Address the requested time frame as a reflection window. You only have today’s transit data. Do not infer the presence or absence of any transit over a whole year. Never give a yes/no verdict or make statements that the event will or won't happen. Do not assume a current relationship or quote the user's wording. Keep the focus on the reading.";
+          "\nStart with a direct interpretation of the question in the requested time frame. No opening disclaimer, yes/no guarantee or scripted conclusion. Use a verified placement to explain why, then a specific real-life example. " +
+          (annual
+            ? timingPrompt(annual)
+            : "No future transits are supplied. Do not invent timing. ") +
+          (concise
+            ? "Keep it conversational and under 90 words unless the user specifies a different format."
+            : "Give the reasoning and the practical implications without repeating yourself.");
       }
       const rules =
         system +
         " Today is " +
         date +
         ". " +
-        sky() +
-        " At the user’s local noon the main influence is " +
-        info.lead +
-        ". Focus on " +
-        info.focus +
+        (annual
+          ? "Use the supplied calendar-year timing. "
+          : sky() +
+            " At the user’s local noon the main influence is " +
+            info.lead +
+            ". Focus on " +
+            info.focus) +
         ". " +
         " The person asking has natal placements: " +
         placement +
@@ -319,8 +330,7 @@ export function installAI(app, plans, qaLog) {
               await session.promptWithMeta(prompt, {
                 maxTokens:
                   kind === "chat" ? 2048 : kind === "daily" ? 128 : 768,
-                temperature: concise ? 0.4 : 0.65,
-                ...(concise ? { customStopTriggers: ["\n\n"] } : {}),
+                temperature: 0.65,
                 topP: 0.9,
                 signal: cancel.signal,
                 onTextChunk: kind === "chat" ? streamChat : undefined,
@@ -410,8 +420,13 @@ export function installAI(app, plans, qaLog) {
           ticket?.finish(true);
           if (kind === "chat" && qaLog) {
             try {
-              qaLog.record(req.account.id, extra.at(-1).content.trim().slice(0, 1000),
-                answer, hosted ? geminiModel : "Qwen3-4B-Instruct-2507", started);
+              qaLog.record(
+                req.account.id,
+                extra.at(-1).content.trim().slice(0, 1000),
+                answer,
+                hosted ? geminiModel : "Qwen3-4B-Instruct-2507",
+                started,
+              );
             } catch {
               console.warn("Could not save Q&A log entry");
             }

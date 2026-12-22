@@ -140,7 +140,7 @@ try {
     contentType: "application/x-ndjson",
     body: JSON.stringify({ answer: "Test reading" }) + "\n",
   }));
-  for (const text of ["Should I say yes?", "hi", "और आगे?"]) {
+  for (const text of ["Should I say yes?", "hi", "और आगे?", "how will my business do next year"]) {
     const field = t.getByLabel("Ask Loona anything");
     await field.fill(text);
     const sent = t.waitForRequest(r => r.url().endsWith("/api/ai") &&
@@ -148,6 +148,20 @@ try {
     await field.press("Enter");
     await sent;
     await t.getByRole("button", { name: "Send", exact: true }).waitFor();
+  }
+  await t.locator(".moreReading").last().click();
+  await t.getByText(/Your business in 20/).waitFor();
+  for (const [width,height] of [[375,812],[1280,720],[360,640]]) {
+    await t.setViewportSize({width,height});
+    await t.getByLabel("Ask Loona anything").fill("first line\nsecond line\nthird line");
+    await t.waitForFunction(()=>{
+      const thread=document.querySelector(".chatThread");
+      const box=document.querySelector(".composer").getBoundingClientRect();
+      thread.scrollTop=thread.scrollHeight;
+      const end=document.querySelector(".expandedReading:not([hidden])").getBoundingClientRect();
+      return thread.getBoundingClientRect().bottom<=box.top && end.bottom<=box.top && end.bottom>0 && box.bottom<=innerHeight;
+    });
+    if(width===375)await t.screenshot({path:"scratch/more-mobile.png"});
   }
   await t.locator("nav").getByText("Profile").click();
   await t.getByText("Beta feedback").click();

@@ -879,7 +879,8 @@ function ChatAnswer({ person, messages, index }) {
   const [expanded, toggle] = useState(false);
   const id = React.useId();
   const answer = messages[index].content;
-  const short = answer.trim().split(/\s+/).length <= 100;
+  const expandable = answer.trim().split(/\s+/).length <= 100 ||
+    /\b(?:next year|this year|rest of the year|20\d\d)\b/i.test(messages[index - 1]?.content ?? "");
   const reading = React.useMemo(
     () =>
       expanded ? expandReading(person, messages.slice(0, index), answer) : null,
@@ -888,7 +889,7 @@ function ChatAnswer({ person, messages, index }) {
   return (
     <>
       <Reply text={answer} />
-      {short && (
+      {expandable && (
         <button
           className="moreReading"
           aria-expanded={expanded}
@@ -897,7 +898,7 @@ function ChatAnswer({ person, messages, index }) {
             const button = e.currentTarget;
             if (!expanded)
               requestAnimationFrame(() =>
-                button.scrollIntoView({ block: "center", behavior: "instant" }),
+                button.scrollIntoView({ block: "start", behavior: "instant" }),
               );
             toggle(!expanded);
           }}
@@ -911,7 +912,7 @@ function ChatAnswer({ person, messages, index }) {
           />
         </button>
       )}
-      {short && (
+      {expandable && (
         <div id={id} hidden={!expanded} className="expandedReading">
           {reading && <Reply text={reading} />}
         </div>
@@ -978,7 +979,7 @@ function Chat({
       return;
     }
     report("");
-    const history = [...messages, { role: "user", content: t.trim() }];
+    const history = [...messages, { role: "user", content: t.trim(), askedOn: new Date().toDateString() }];
     update(history);
     type("");
     wait(true);
@@ -1050,6 +1051,7 @@ function Chat({
   if (!active) return null;
   return (
     <div className="chat">
+      <div className="chatThread">
       <h1>
         Ask Loona <ProBadge />{" "}
         <small>
@@ -1145,7 +1147,7 @@ function Chat({
         </article>
       )}
       {busy && !draft && <CosmicStatus />}
-      <div className="h-52" />
+      </div>
       <div className="composer">
         {issue && (
           <small role="alert" className="undoNotice">
@@ -3187,7 +3189,7 @@ function WebApp() {
                     aria-current={tab === i ? "page" : undefined}
                     onClick={() =>
                       i === tab
-                        ? window.scrollTo({
+                        ? (document.querySelector(".chatThread") || window).scrollTo({
                             top: 0,
                             behavior: matchMedia(
                               "(prefers-reduced-motion: reduce)",

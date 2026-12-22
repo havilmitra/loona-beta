@@ -108,7 +108,7 @@ try {
   );
   assert.match(
     sent[0].contents[2].parts[0].text,
-    /exactly two conversational sentences/,
+    /No opening disclaimer/,
   );
   assert.match(sent[0].systemInstruction.parts[0].text, /Quality comes first/);
   assert.match(sent[0].systemInstruction.parts[0].text, /Taurus/);
@@ -136,12 +136,20 @@ try {
   assert.ok(reply.at(-1).answer);
   assert.equal(sent.at(-1).contents.at(-1).parts[0].text, followUp);
   assert.equal(plans.change("a").total, 8);
+  const businessQuestion = "how will my business do next year";
+  await ask("a", "chat", [{role:"user",content:businessQuestion}]);
+  const forecast = sent.at(-1).contents.at(-1).parts[0].text;
+  assert.match(forecast,/customer demand/);
+  assert.ok(forecast.includes("Calendar year "+(new Date().getFullYear()+1)));
+  assert.match(forecast,/transiting (Jupiter|Saturn|Mars)/);
+  assert.doesNotMatch(forecast,/chart cannot confirm|exactly two/);
+  assert.equal(sent.at(-1).generationConfig.temperature,0.65);
   const page = log.page({});
-  assert.equal(page.total, 3);
-  assert.equal(page.rows[0].question, followUp);
+  assert.equal(page.total, 4);
+  assert.equal(page.rows[0].question, businessQuestion);
   assert.equal(page.rows[0].answer, reply.at(-1).answer);
   assert.equal(log.page({search:"yes?"}).total,1);
-  assert.equal(log.page({search:"progress"}).total,3);
+  assert.equal(log.page({search:"progress"}).total,4);
   assert.equal(new Set(page.rows.map(r=>r.user)).size,2);
   assert.ok(!("account" in page.rows[0]));
   db.exec("UPDATE accounts SET chat='[]' WHERE id='a'");

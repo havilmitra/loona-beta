@@ -27,7 +27,7 @@ const norm = (x) => ((x % 360) + 360) % 360;
 const index = (x) => Math.floor(norm(x) / 30);
 const distance = (x, y) => Math.abs(norm(x - y + 180) - 180);
 const rad = Math.PI / 180;
-const position = (name, d) =>
+export const position = (name, d) =>
   name === "Sun"
     ? SunPosition(d).elon
     : name === "Moon"

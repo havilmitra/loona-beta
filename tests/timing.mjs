@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { chart, aspect, position } from "../astro.mjs";
+import { timing, timingPrompt } from "../timing.mjs";
+import { expandReading } from "../reading.mjs";
+const p = { date: "1990-05-03", time: "09:00", lat: 51.5, lon: 0 };
+const today = new Date("2026-12-31T12:00:00Z");
+const ask = "how will my business do next year";
+const natal = chart(p);
+const plan = timing(natal, ask, "", today);
+assert.equal(plan.year, 2027);
+assert.equal(plan.topic, "business");
+assert.ok(plan.hits.some((h) => h.tone === "opening"));
+assert.ok(plan.hits.some((h) => h.tone === "pressure"));
+const detail = expandReading(
+  p,
+  [{ role: "user", content: ask, askedOn: "Thu Dec 31 2026" }],
+  "",
+  new Date("2027-01-01"),
+);
+assert.match(detail, /Your business in 2027/);
+assert.match(detail, /repeat orders/);
+for (const h of plan.hits) {
+  const d = new Date(h.t);
+  assert.equal(d.getUTCFullYear(), 2027);
+  const check = aspect(position(h.moving, d), natal.targets[h.target]);
+  assert.ok(check.orb <= 2);
+  assert.equal(h.label, check.label);
+  assert.ok(detail.includes(h.month) && timingPrompt(plan).includes(h.month));
+}
+assert.deepEqual(timing(natal, "Which month?", ask, today), plan);
+assert.equal(timing(natal, "What about next month?", ask, today), null);
+const unknown = timing(
+  chart({ ...p, time: "" }),
+  "will i marry next year",
+  "",
+  today,
+);
+assert.ok(
+  unknown.estimated &&
+    unknown.hits.every((h) => !["Rising", "Moon"].includes(h.target)),
+);
+assert.ok(
+  timing(natal, "my career this year", "", today).hits.every(
+    (h) => h.t >= +today,
+  ),
+);
+console.log(
+  "Annual timing, follow-ups, year rollover and unknown birth time passed",
+);

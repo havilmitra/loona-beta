@@ -323,7 +323,7 @@ nav .answering:after {
   }
 }
 main > div > h1:first-child,
-.chat > h1 {
+.chatThread > h1 {
   margin-top: 9px;
 }
 .pills {
@@ -472,9 +472,6 @@ button[aria-label="Edit profile"] {
 }
 .chatStart .week:nth-child(5) svg:first-child {
   color: #b26378;
-}
-.chat .h-52 {
-  height: calc(155px + var(--keyboard));
 }
 .composer {
   background: white;
@@ -673,4 +670,40 @@ nav .newReply::after {
   margin-top: 14px;
   padding-top: 16px;
   border-top: 1px solid #eae3f2;
+}
+
+/* Keep the reading and composer in separate rows, even with a multiline draft. */
+main:has(> .chat) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: calc(100dvh - var(--keyboard));
+  padding-bottom: calc(84px + var(--bottom));
+}
+.keyboardUp main:has(> .chat) { padding-bottom: 8px; }
+main > .chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  gap: 10px;
+}
+.chatThread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0 6px 12px;
+  margin-inline: -6px;
+  scroll-padding-block: 12px;
+}
+.chat .composer {
+  position: static;
+  transform: none;
+  flex: none;
+  width: 100%;
+  margin-inline: auto;
+  max-height: 48dvh;
+  overflow-y: auto;
 }
