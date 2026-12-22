@@ -46,3 +46,9 @@
 .betaPanel [role="alert"] {
   color: #a12f38;
 }
+.qaReview form { display:flex; gap:8px; }
+.qaReview input { flex:1; min-width:0; }
+.qaReview summary { cursor:pointer; font-weight:600; white-space:pre-wrap; }
+.qaReview .link { display:inline-flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
+.qaReview button:disabled { opacity:.45; }
+.qaReview article small:last-child { margin-bottom:0; }

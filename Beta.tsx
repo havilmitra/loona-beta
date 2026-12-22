@@ -1,3 +1,4 @@
+import { QaReview } from "./QaReview";
 import React, { useState, useEffect } from "react";
 import { Button } from "./button";
 import { MailPlus, ChevronLeft, RefreshCw, Copy } from "lucide-react";
@@ -12,6 +13,7 @@ export function BetaPanel({ account, request, close }) {
     [sent, done] = useState(false),
     [copied, copy] = useState(false);
   const admin = account.admin;
+  const [review, showReview] = useState(false);
   async function act(action, email = "") {
     if (busy) return;
     wait(true);
@@ -54,8 +56,12 @@ export function BetaPanel({ account, request, close }) {
         <ChevronLeft size={18} /> Back to Loona
       </button>
       <h1>{admin ? "Beta admin" : "Beta feedback"}</h1>
+      {admin && <button className="link" aria-expanded={review} onClick={()=>showReview(!review)}>
+        {review ? "Back to invites and feedback" : "Question & answer log"}
+      </button>}
+      {admin && review && <QaReview id={account.id} request={request}/>}
       {error && <p role="alert">{error}</p>}
-      {!admin ? (
+      {review ? null : !admin ? (
         <article>
           <h2>How’s Loona working for you?</h2>
           <p>

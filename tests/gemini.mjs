@@ -1,3 +1,4 @@
+import {createQaLog} from "../qa-log.mjs";
 import assert from "node:assert/strict";
 import express from "express";
 import { DatabaseSync } from "node:sqlite";
@@ -9,7 +10,7 @@ delete process.env.RAILWAY_PROJECT_ID;
 const { installAI } = await import("../live.mjs");
 const db = new DatabaseSync(":memory:");
 db.exec(
-  "CREATE TABLE accounts(id TEXT PRIMARY KEY); INSERT INTO accounts VALUES('a'),('b')",
+  "CREATE TABLE accounts(id TEXT PRIMARY KEY, chat TEXT); INSERT INTO accounts(id) VALUES('a'),('b')",
 );
 const plans = createPlans(db, false, Date.now, true);
 const app = express();
@@ -31,7 +32,8 @@ app.use(express.json(), (req, res, next) => {
   };
   next();
 });
-installAI(app, plans);
+const log = createQaLog(db);
+installAI(app, plans, log);
 const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 const local = global.fetch;
@@ -134,6 +136,26 @@ try {
   assert.ok(reply.at(-1).answer);
   assert.equal(sent.at(-1).contents.at(-1).parts[0].text, followUp);
   assert.equal(plans.change("a").total, 8);
+  const page = log.page({});
+  assert.equal(page.total, 3);
+  assert.equal(page.rows[0].question, followUp);
+  assert.equal(page.rows[0].answer, reply.at(-1).answer);
+  assert.equal(log.page({search:"yes?"}).total,1);
+  assert.equal(log.page({search:"progress"}).total,3);
+  assert.equal(new Set(page.rows.map(r=>r.user)).size,2);
+  assert.ok(!("account" in page.rows[0]));
+  db.exec("UPDATE accounts SET chat='[]' WHERE id='a'");
+  assert.equal(log.page({}).total,1);
+  db.exec("DELETE FROM accounts WHERE id='b'");
+  assert.equal(log.page({}).total,0);
+  for(let i=0;i<55;i++) log.record("a","q"+i,"answer","model",Date.now());
+  const first=log.page({});
+  assert.equal(first.rows.length,50);
+  assert.equal(log.page({before:first.next}).rows.length,5);
+  db.exec("UPDATE qaLog SET created=0");
+  assert.equal(log.page({}).total,0);
+  log.prune();
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM qaLog").get().n,0);
   console.log(
     "Gemini simulated streaming, chart, context, privacy, concurrency, daily, partner and quota tests passed",
   );

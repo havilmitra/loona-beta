@@ -1,5 +1,5 @@
 export const hosted = process.env.LOONA_AI === "gemini";
-const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+export const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const key = process.env.GEMINI_API_KEY?.trim();
 if (hosted && (!key || !/^gemini-[a-z0-9.-]+$/.test(model)))
   throw Error("Set GEMINI_API_KEY and a valid GEMINI_MODEL on the server.");

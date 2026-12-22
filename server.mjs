@@ -1,3 +1,4 @@
+import { createQaLog } from "./qa-log.mjs";
 import { hosted } from "./gemini.mjs";
 import { betaAccess, inviteError } from "./beta.mjs";
 import { match, outlook } from "./astro.mjs";
@@ -98,7 +99,9 @@ app.use(
   },
   express.json({ limit: "2mb" }),
 );
-beta?.install(app);
+const qaLog = beta ? createQaLog(db) : null;
+if (qaLog) setInterval(qaLog.prune, 3600000).unref();
+beta?.install(app, qaLog);
 app.get("/api/access", (_req, res) =>
   res.json({ beta: !!beta, email: !!enabled, gemini: hosted }),
 );
@@ -448,7 +451,7 @@ app.post("/api/save", (req, res) => {
 });
 installDaily(app, db);
 const plans = installPremium(app, db, !!beta);
-installAI(app, plans);
+installAI(app, plans, qaLog);
 app.post(
   "/api/forecast",
   rateLimit({

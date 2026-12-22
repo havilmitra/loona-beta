@@ -1,4 +1,4 @@
-import { hosted, geminiSession } from "./gemini.mjs";
+import { hosted, geminiSession, model as geminiModel } from "./gemini.mjs";
 import {
   chartFocus,
   contextFor,
@@ -88,7 +88,7 @@ function schedule(task) {
     });
   return work;
 }
-export function installAI(app, plans) {
+export function installAI(app, plans, qaLog) {
   app.get("/api/ai/status", (req, res) =>
     res.json({
       available: !!req.account && (hosted || (existsSync(path) && !failed)),
@@ -106,6 +106,7 @@ export function installAI(app, plans) {
       keyGenerator: (req) => req.account.id,
     }),
     async (req, res) => {
+      const started = Date.now();
       const { kind, chart, extra, date } = req.body || {};
       if (kind === "partner" && !plans.change(req.account.id).pro)
         return res
@@ -407,6 +408,14 @@ export function installAI(app, plans) {
         if (answer === null) send({ error: "astrology_only" });
         else {
           ticket?.finish(true);
+          if (kind === "chat" && qaLog) {
+            try {
+              qaLog.record(req.account.id, extra.at(-1).content.trim().slice(0, 1000),
+                answer, hosted ? geminiModel : "Qwen3-4B-Instruct-2507", started);
+            } catch {
+              console.warn("Could not save Q&A log entry");
+            }
+          }
           send({ answer });
         }
       } catch (e) {

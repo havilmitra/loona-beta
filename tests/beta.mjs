@@ -1,3 +1,5 @@
+import {createQaLog} from "../qa-log.mjs";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
@@ -116,6 +118,24 @@ try {
   );
   assert.equal((await signup(email, invite, profile)).status(), 403);
   await t.locator("nav").getByText("Ask Loona").click();
+  await t.getByText(/Beta admins can review/).waitFor();
+  assert.equal((await post(t,"beta",{id:tester,action:"qa",bulk:true})).status(),403);
+  const log=createQaLog(db);
+  log.record(tester,"=2+3","A sample answer","demo",Date.now());
+  log.record(tester,"Another question","Second reading","demo",Date.now());
+  await a.getByText("Question & answer log").click();
+  await a.getByText("2 exchanges").waitFor();
+  await a.getByLabel("Search questions and answers").fill("sample");
+  await a.getByLabel("Search log").click();
+  await a.getByText("1 exchange",{exact:true}).waitFor();
+  await a.getByText("=2+3").click();
+  await a.getByText("A sample answer").waitFor();
+  const download=a.waitForEvent("download");
+  await a.getByText("Export CSV").click();
+  const csv=readFileSync(await (await download).path(),"utf8");
+  assert.ok(csv.includes("'=2+3") && csv.includes("A sample answer"));
+  assert.ok(!csv.includes("Second reading") && !csv.includes(email) && !csv.includes(tester));
+  await a.getByText("Back to invites and feedback").click();
   await t.route("**/api/ai", (route) => route.fulfill({
     contentType: "application/x-ndjson",
     body: JSON.stringify({ answer: "Test reading" }) + "\n",

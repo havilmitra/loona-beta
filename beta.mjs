@@ -64,7 +64,7 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
       ? db.prepare("DELETE" + where).run(...args).changes === 1
       : !!db.prepare("SELECT 1" + where).get(...args);
   }
-  function install(app) {
+  function install(app, qaLog) {
     app.post(
       "/api/invite-check",
       rateLimit({
@@ -108,7 +108,11 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
         if (!member(id)?.owner)
           return res
             .status(403)
-            .json({ error: "Only the beta owner can manage invites." });
+            .json({ error: "Only the beta owner can access this feature." });
+        if (action === "qa") {
+          const page = qaLog.page(req.body);
+          return page ? res.json(page) : res.status(400).json({ error: "Invalid log filter." });
+        }
         let invite;
         if (action === "invite") {
           try {

@@ -40,3 +40,9 @@ Reload /admin. Keep console access restricted. Enable scheduled volume backups a
 ## Development
 
 Run npm ci --ignore-scripts, npm run web and npm test. The tests use simulated provider responses. For a local Gemini run set LOONA_AI=gemini, GEMINI_API_KEY and a temporary LOONA_DATA directory before npm start. Keep all keys out of logs and screenshots.
+
+## Beta Q&A review
+
+Open /admin and choose **Question & answer log**. Search the text of completed Ask Loona exchanges and expand a question to read its answer. Export CSV downloads all matching entries across pages, newest first. Each row includes the final response, the question, a stable user code, model name, UTC completion time and server response time in milliseconds. The CSV prefixes formula-like values with an apostrophe for spreadsheet safety.
+
+Collection starts with this release. No previous chat history is imported. Failed, cancelled and declined requests, automatic insights and locally expanded More cards are excluded. The log uses the same persistent SQLite database. The live review window is 90 days, with cleanup on startup and hourly. Clearing chat or deleting the account removes the associated log rows. Keep exports and backups private, limit access and delete obsolete copies. User codes are pseudonyms. Message text can identify people.
