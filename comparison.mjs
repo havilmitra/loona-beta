@@ -108,7 +108,7 @@ async function score(question, snapshot, answers, signal) {
   );
 }
 
-export async function compare(row, save, active) {
+function prepare(row) {
   const snapshot = JSON.parse(row.snapshot || "null");
   const input = snapshot || {
     rules:
@@ -126,6 +126,30 @@ export async function compare(row, save, active) {
     },
     scores: {},
   };
+  return { snapshot, input, review };
+}
+export function localQwen(row, text) {
+  const { input, review } = prepare(row);
+  if (review.answers.qwen) return null;
+  if (text === undefined) return { input };
+  if (
+    typeof text !== "string" ||
+    !text.trim() ||
+    text.length > 12000 ||
+    /<think>/i.test(text)
+  )
+    return null;
+  review.answers.qwen = {
+    answer: text.trim(),
+    model: qwenModel + " (admin browser)",
+    local: true,
+  };
+  review.scores = {};
+  delete review.judge;
+  return { review, errors: [] };
+}
+export async function compare(row, save, active) {
+  const { snapshot, input, review } = prepare(row);
   const errors = [];
   const signal = AbortSignal.timeout(155000);
   await Promise.all(

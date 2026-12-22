@@ -1,4 +1,4 @@
-import {compare,models} from "./comparison.mjs";
+import {compare,models,localQwen} from "./comparison.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 
@@ -111,12 +111,18 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
           return res
             .status(403)
             .json({ error: "Only the beta owner can access this feature." });
-        if(action==="compare"){
+        if(["compare","qwenInput","qwenSave"].includes(action)){
           const {entry,confirmed}=req.body;
           if(!Number.isSafeInteger(entry)||confirmed!==true)return res.status(400).json({error:"Confirm the comparison first."});
           const row=qaLog.entry(entry);
           if(!row)return res.status(404).json({error:"This exchange is no longer available."});
           if(comparing.has(entry)||comparing.size>=2)return res.status(409).json({error:"Comparison in progress. Try again shortly."});
+          if(action!=="compare"){
+            const result=localQwen(row,action==="qwenInput"?undefined:req.body.answer??null);
+            if(!result)return res.status(409).json({error:"Invalid answer or a Qwen result already exists. Refresh the log."});
+            if(result.review)qaLog.save(entry,result.review);
+            return res.json(result);
+          }
           comparing.add(entry);
           try{
             const result=await compare(row,review=>qaLog.save(entry,review),()=>member(id)?.owner&&qaLog.entry(entry));

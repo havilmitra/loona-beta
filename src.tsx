@@ -1081,7 +1081,7 @@ function Chat({
       )}
 
       {web && !guest && beta && (
-        <small className="block mt-2">Beta admins can review and export questions and answers for 90 days. For comparison, Anthropic, Google and Loona’s Qwen server may process questions, chart context and recent chat. Clear chat to remove saved log entries. Avoid sensitive details.</small>
+        <small className="block mt-2">Beta admins can review and export questions and answers for 90 days. For comparison, Anthropic, Google and a local Qwen model may process questions, chart context and recent chat. Clear chat to remove saved log entries. Avoid sensitive details.</small>
       )}
       {web && !guest && messages.length > 0 && (
         <button
@@ -2391,7 +2391,7 @@ function PreviewInfo({ provider }) {
         email.
       </p>
       <h3>Beta question review</h3>
-      <p>Beta admins can search and export completed Ask Loona questions and answers for quality analysis. For quality comparisons, the admin may send a question, the original chart prompt and relevant history to Google Gemini, Anthropic and Loona’s separately hosted Qwen server. Claude may score the answers. The log includes this context, comparisons, a user code, time, AI model and response time. Text can identify you. Entries expire after 90 days. Clearing chat or deleting your account removes the live log entries. Exports and backups may retain copies.</p>
+      <p>Beta admins can search and export completed Ask Loona questions and answers for quality analysis. For quality comparisons, the admin may send a question, the original chart prompt and relevant history to Google Gemini, Anthropic and Qwen running in the admin browser or on Loona’s Qwen server. Claude may score the answers. The log includes this context, comparisons, a user code, time, AI model and response time. Text can identify you. Entries expire after 90 days. Clearing chat or deleting your account removes the live log entries. Exports and backups may retain copies.</p>
       <h3>Other services</h3>
       <p>
         When email delivery is enabled, Resend processes your email address and

@@ -20,7 +20,7 @@ function answers(row) {
   );
 }
 
-function Comparison({ row, models, run, busy }) {
+function Comparison({ row, models, run, busy, local }) {
   const [message, setMessage] = useState("");
   const [waiting, setWaiting] = useState(false);
   const replies = answers(row),
@@ -28,9 +28,17 @@ function Comparison({ row, models, run, busy }) {
   const missing = keys.filter((k) => models[k] && !replies[k]);
   const canRun =
     missing.length > 0 || (models.claude && !Object.keys(scores).length);
-  async function start() {
+  async function start(localOnly = false) {
+    if (
+      localOnly &&
+      !window.confirm(
+        "Run Qwen on this device and save its answer in the admin log? No external AI provider will be called.",
+      )
+    )
+      return;
     const targets = missing.map((k) => names[k]).join(", ");
     if (
+      !localOnly &&
       !window.confirm(
         (targets
           ? "Send " +
@@ -51,7 +59,7 @@ function Comparison({ row, models, run, busy }) {
     setWaiting(true);
     setMessage("");
     try {
-      const result = await run(row.id);
+      const result = await run(row.id, local && !replies.qwen, localOnly);
       setMessage(result.errors.join(" "));
     } catch (e) {
       setMessage(e.message);
@@ -117,15 +125,21 @@ function Comparison({ row, models, run, busy }) {
           estimate, not a fact check.
         </small>
       )}
-      {canRun && (
-        <Button disabled={busy} onClick={start}>
-          {waiting
-            ? "Comparing…"
-            : missing.length
-              ? "Compare answers"
-              : "Score answers"}
-        </Button>
+      {local && !replies.qwen && (
+        <button className="link" disabled={busy} onClick={() => start(true)}>
+          Run Qwen locally
+        </button>
       )}
+      {canRun &&
+        (!local || missing.some((k) => k !== "qwen") || models.claude) && (
+          <Button disabled={busy} onClick={() => start()}>
+            {waiting
+              ? "Comparing…"
+              : missing.length
+                ? "Compare answers"
+                : "Score answers"}
+          </Button>
+        )}
       {message && <p role="alert">{message}</p>}
     </div>
   );
@@ -157,9 +171,72 @@ export function QaReview({ id, request }) {
   useEffect(() => {
     void load("");
   }, [id]);
-  async function run(entry) {
+  const runtime =
+    React.useRef<Awaited<ReturnType<typeof import("./browserQwen").openQwen>>>(
+      null,
+    );
+  const controller = React.useRef<AbortController>(null);
+  const [status, report] = useState("");
+  const [local, ready] = useState(false);
+  function release() {
+    controller.current?.abort();
+    void runtime.current?.close();
+    runtime.current = null;
+  }
+  useEffect(() => () => release(), [id]);
+  async function loadFile(file: File) {
+    if (busy || !file) return;
+    setBusy(true);
+    setError("");
+    report("Opening local model…");
+    const job = (controller.current = new AbortController());
+    try {
+      const { openQwen } = await import("./browserQwen");
+      const engine = await openQwen(file, report, job.signal);
+      if (job.signal.aborted) {
+        await engine.close();
+        return;
+      }
+      runtime.current = engine;
+      ready(true);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      report("");
+      setBusy(false);
+    }
+  }
+  async function run(entry, useLocal, localOnly) {
     setBusy(true);
     try {
+      if (useLocal) {
+        const job = (controller.current = new AbortController());
+        report("Running Qwen locally… Keep this tab open.");
+        const { input } = await request("beta", {
+          id,
+          entry,
+          action: "qwenInput",
+          confirmed: true,
+        });
+        job.signal.throwIfAborted();
+        const answer = await runtime.current.answer(input, job.signal);
+        job.signal.throwIfAborted();
+        const saved = await request("beta", {
+          id,
+          entry,
+          action: "qwenSave",
+          answer,
+          confirmed: true,
+        });
+        setPage((p) => ({
+          ...p,
+          rows: p.rows.map((r) =>
+            r.id === entry ? { ...r, review: saved.review } : r,
+          ),
+        }));
+        if (localOnly) return saved;
+        report("Comparing saved replies…");
+      }
       const result = await request("beta", {
         id,
         action: "compare",
@@ -174,6 +251,7 @@ export function QaReview({ id, request }) {
       }));
       return result;
     } finally {
+      report("");
       setBusy(false);
     }
   }
@@ -239,6 +317,65 @@ export function QaReview({ id, request }) {
         Loona conversations from the last 90 days. Messages may contain personal
         details. Keep exports private and delete them after review.
       </p>
+      <section className="localQwen">
+        <b>
+          Qwen3-4B · {local ? "Ready on this device" : "Run in your browser"}
+        </b>
+        {!window.crossOriginIsolated ? (
+          <p>
+            <a className="link" href="/admin">
+              Open the dedicated admin page
+            </a>{" "}
+            to load Qwen.
+          </p>
+        ) : local ? (
+          <>
+            <p>
+              Questions run on this device. Results are saved in the admin log.
+              Claude scoring is optional.
+            </p>
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => {
+                release();
+                ready(false);
+              }}
+            >
+              Unload model
+            </button>
+          </>
+        ) : (
+          <>
+            <p>
+              Use desktop Chrome with 8 GB RAM or more.{" "}
+              <a
+                className="link"
+                href="https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf?download=true"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Download the 2.5 GB model
+              </a>{" "}
+              once, then choose it each session. The file stays on your device.
+            </p>
+            <label>
+              Choose Qwen file
+              <input
+                type="file"
+                accept=".gguf"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void loadFile(file);
+                }}
+              />
+            </label>
+          </>
+        )}
+        {status && <small role="status">{status}</small>}
+      </section>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -258,7 +395,7 @@ export function QaReview({ id, request }) {
         </Button>
       </form>
       {error && <p role="alert">{error}</p>}
-      {busy && <small role="status">Loading…</small>}
+      {busy && !status && <small role="status">Loading…</small>}
       {page && (
         <>
           <div className="between">
@@ -294,9 +431,11 @@ export function QaReview({ id, request }) {
           )}
           <small>
             {keys
-              .map(
-                (k) =>
-                  names[k] + (page.models[k] ? " configured" : " disconnected"),
+              .map((k) =>
+                local && k === "qwen"
+                  ? "Qwen local"
+                  : names[k] +
+                    (page.models[k] ? " configured" : " disconnected"),
               )
               .join(" · ")}
           </small>
@@ -309,7 +448,10 @@ export function QaReview({ id, request }) {
                 <summary>{row.question}</summary>
                 <Comparison
                   row={row}
-                  models={page.models}
+                  local={local}
+                  models={
+                    local ? { ...page.models, qwen: "local" } : page.models
+                  }
                   run={run}
                   busy={busy}
                 />

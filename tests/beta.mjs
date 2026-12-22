@@ -121,6 +121,8 @@ try {
   await t.getByText(/Beta admins can review/).waitFor();
   assert.equal((await post(t,"beta",{id:tester,action:"qa",bulk:true})).status(),403);
   assert.equal((await post(t,"beta",{id:tester,action:"compare",entry:1,confirmed:true})).status(),403);
+  for(const action of ["qwenInput","qwenSave"])
+    assert.equal((await post(t,"beta",{id:tester,action,entry:1,confirmed:true})).status(),403);
   const log=createQaLog(db);
   log.record(tester,"=2+3","A sample answer","demo",Date.now());
   log.record(tester,"Another question","Second reading","demo",Date.now());
@@ -142,6 +144,24 @@ try {
   await a.getByText("1 exchange",{exact:true}).waitFor();
   await a.getByText("=2+3").click();
   await a.getByText("A sample answer").waitFor();
+  if(process.env.TEST_QWEN_FILE){
+    const entry=log.page({search:"sample"}).rows[0].id;
+    db.prepare("UPDATE qaLog SET snapshot=? WHERE id=?").run(JSON.stringify({rules:"Answer in one word.",history:[],prompt:"My Sun sign is Taurus. What is my Sun sign?"}),entry);
+    a.on("console",m=>{if(m.type()==="error")console.log(m.text().slice(0,220))});
+    a.on("pageerror",e=>console.log(e.message));
+    await a.locator(".localQwen input").setInputFiles(process.env.TEST_QWEN_FILE);
+    await a.getByText(/Ready on this device/).or(a.locator(".qaReview [role=alert]")).first().waitFor({timeout:120000});
+    assert.equal(await a.locator(".qaReview [role=alert]").allTextContents().then(t=>t.join("")),"");
+    a.once("dialog",d=>d.accept());
+    await a.getByText("Run Qwen locally",{exact:true}).click();
+    await a.getByText(/Qwen3-4B-Instruct-2507 .admin browser./).waitFor({timeout:120000});
+    const result=JSON.parse(log.entry(entry).review);
+    assert.match(result.answers.qwen.answer,/Taurus/i);
+    assert.deepEqual(result.scores,{});
+    console.log("Browser Qwen verified:",result.answers.qwen.answer);
+    await a.locator(".qaReview").screenshot({path:"scratch/qwen-browser.png"});
+    await a.getByText("Unload model").click();
+  }
   const download=a.waitForEvent("download");
   await a.getByText("Export CSV").click();
   const csv=readFileSync(await (await download).path(),"utf8");

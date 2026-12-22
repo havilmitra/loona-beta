@@ -59,10 +59,16 @@ const beta = process.env.LOONA_BETA === "0" ? null : betaAccess(db);
 app.disable("x-powered-by");
 app.use(compression(), cookies());
 app.use((req, res, next) => {
+  const adminPage = /^\/admin\/?$/.test(req.path);
+  if (adminPage) res.set({
+    "Cross-Origin-Opener-Policy":"same-origin",
+    "Cross-Origin-Embedder-Policy":"require-corp",
+  });
   res.set({
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy":
+      (adminPage ? "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; " : "") +
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://api.bigdatacloud.net https://places.googleapis.com; object-src 'none'; base-uri 'none'",
   });
   next();
