@@ -778,3 +778,15 @@ main > .chat {
 .windowRow b {font-size:15px;font-variant-numeric:tabular-nums}
 .windowRow p {margin:3px 0 0;font-size:14px;line-height:1.42;color:#564f60}
 .activityWindows > small {margin-top:12px}
+
+.vibeGrid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vibeGrid article {padding:15px 14px;background:linear-gradient(155deg,var(--wash,#f1ebff),white 70%)}
+.vibeGrid article:nth-child(2) {--wash:#ffedf3;--accent:#a44767}
+.vibeGrid article:nth-child(3) {--wash:#e6f4f0;--accent:#286758}
+.vibeGrid article:nth-child(4) {--wash:#fff0df;--accent:#925321}
+.vibeGrid article:nth-child(5) {--wash:#e8f1ff;--accent:#395f90}
+.vibeGrid article:nth-child(6) {--wash:#eeedff;--accent:#57558e}
+.vibeGrid strong {font-size:13px;color:var(--accent,#6b4b95);margin-bottom:10px;gap:6px}
+.vibeGrid h3 {margin:0 0 6px;font-size:19px;text-wrap:balance;line-height:1.15}
+.vibeGrid p {font-size:14px;line-height:1.4;margin:0;color:#514a5e}
+@media(max-width:359px){.vibeGrid {grid-template-columns:1fr}}

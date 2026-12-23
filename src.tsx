@@ -1,3 +1,4 @@
+import { dailyVibes } from "./daily-vibe.mjs";
 import { LocationAccess, Weather } from "./Weather";
 import { dailyTips } from "./daily-tips.mjs";
 import { dailyAreas, monthContext, homeReading } from "./astro.mjs";
@@ -350,60 +351,21 @@ function Today({
         <strong>Daily affirmation</strong>
         <h3>{info.affirmation}</h3>
       </section>
-      <h2>Daily outlook</h2>
-      <div className="pair">
-        {[
-          "Texting vibe",
-          "Dating vibe",
-          "Spending vibe",
-          "Social battery",
-          "Work focus",
-          "Sleep / recovery",
-        ].map((t, i) => {
-          const Icon = [
-            MessageCircle,
-            Heart,
-            Wallet,
-            Users,
-            BrainCircuit,
-            Moon,
-          ][i];
-          return (
-            <article key={t}>
-              <strong>
-                <Icon size={17} />
-                {t}
-              </strong>
-              {
-                ([
-                  info.retro,
-                  scores[2] < 70,
-                  scores[0] < 70,
-                  scores[2] < 65,
-                  info.retro || scores[0] < 60,
-                  scores[1] < 70,
-                ][i]
-                  ? [
-                      "Double-check the details.",
-                      "Ask where things stand.",
-                      "Leave it in the cart.",
-                      "Keep plans short.",
-                      "One tab at a time.",
-                      "Leave time to unwind.",
-                    ]
-                  : [
-                      "Send the meme.",
-                      "Coffee, no pressure.",
-                      "Check your fun budget.",
-                      "Room for one more.",
-                      "Headphones on.",
-                      "Mute late alerts.",
-                    ])[i]
-              }
-            </article>
-          );
-        })}
-      </div>
+      <section aria-labelledby="vibeTitle">
+        <h2 id="vibeTitle">Daily Vibe Check</h2>
+        <div className="pair vibeGrid">
+          {dailyVibes(info, d).map(({title, headline, suggestion}, i) => {
+            const Icon = [MessageCircle, Heart, Wallet, Users, BrainCircuit, Moon][i];
+            return (
+              <article key={title}>
+                <strong><Icon size={16} aria-hidden="true" />{title}</strong>
+                <h3>{headline}</h3>
+                <p>{suggestion}</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
       {q && m && (
         <button className="banner" onClick={() => go(3)}>
           <strong>

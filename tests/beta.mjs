@@ -123,6 +123,11 @@ try {
   await t.screenshot({path:"scratch/home-review.png"});
   assert.equal(await t.locator(".todayReading details").count(), 0);
   assert.ok(await t.locator(".todayBody .todayLabel + p").innerText());
+  const vibes = t.getByRole("region",{name:"Daily Vibe Check"});
+  assert.equal(await vibes.locator("article").count(),6);
+  assert.equal(await vibes.locator("article p").count(),6);
+  assert.ok(await vibes.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await vibes.screenshot({path:"scratch/vibes.png"});
   const slots = t.locator(".activityWindows");
   for(const name of ["Focus","Communication","Connection","Recharge"]) {
     assert.equal(await slots.locator('[data-window="'+name+'"]').count(),1);
