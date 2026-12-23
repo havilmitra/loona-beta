@@ -1,3 +1,5 @@
+import { qwenModel } from "./review-models.mjs";
+export { qwenModel };
 import { usage, tracked } from "./analytics.mjs";
 
 const key = process.env.OPENROUTER_API_KEY?.trim();
@@ -53,7 +55,6 @@ export async function routed(kind, rules, history, prompt, signal) {
   }
 }
 
-export const qwenModel = "qwen/qwen3-235b-a22b-2507";
 export function qwenSession(system, history) {
   const messages = [
     {role:"system", content:system},

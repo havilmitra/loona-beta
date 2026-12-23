@@ -3,8 +3,6 @@ import { DatabaseSync } from "node:sqlite";
 import { createQaLog } from "../qa-log.mjs";
 Object.assign(process.env, {
   OPENROUTER_API_KEY: "test-router",
-  QWEN_BASE_URL: "https://qwen.invalid/v1",
-  QWEN_API_KEY: "test-q",
   ANTHROPIC_API_KEY: "test-a",
   GEMINI_API_KEY: "test-g",
 });
@@ -78,13 +76,13 @@ global.fetch = async (url, opts) => {
         ],
       },
     ]);
-  assert.equal(url, "https://qwen.invalid/v1/chat/completions");
-  assert.equal(opts.headers.Authorization, "Bearer test-q");
+  assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(opts.headers.Authorization, "Bearer test-router");
+  assert.equal(body.model, "qwen/qwen3-235b-a22b-2507");
+  assert.deepEqual(body.provider,{data_collection:"deny",zdr:true});
   if (offline) return new Response("", { status: 503 });
-  return Response.json({
-    model: "Qwen3-4B-Instruct-2507",
-    choices: [{ finish_reason: "stop", message: { content: "Alternative Q" } }],
-  });
+  const event = {model:body.model,choices:[{finish_reason:"stop",delta:{content:"Alternative Q"}}]};
+  return new Response("data: " + JSON.stringify(event) + "\n\ndata: [DONE]\n\n");
 };
 const first = await run();
 assert.equal(first.errors.length, 2);
@@ -142,6 +140,21 @@ const result = await reviewViaRouter();
 assert.equal(result.review.answers.gemini.answer,"Router Gemini reply");
 assert.equal(result.review.answers.qwen.answer,"Alternative Q");
 assert.match(result.review.judge,/OpenRouter/);
+assert.equal(routedCalls,4);
+// A legacy comparison of a delivered 235B reply must not keep a local
+// alternative or its score in the active Qwen column.
+const legacy = structuredClone(second.review);
+legacy.answers.original = {model:gateway.qwenModel,answer:"Delivered Q",original:true};
+legacy.answers.claude.original = false;
+legacy.answers.qwen = {model:"retired-local",answer:"Obsolete answer"};
+legacy.scores.original = {...legacy.scores.qwen,total:91};
+log.save(1,legacy);
+const migrated = log.page({}).rows[0].review;
+assert.equal(migrated.answers.qwen.answer,"Delivered Q");
+assert.equal(migrated.scores.qwen.total,91);
+assert.equal(migrated.answers.original,undefined);
+const reused = await run();
+assert.deepEqual(reused.review,migrated);
 assert.equal(routedCalls,4);
 const row = log.page({}).rows[0];
 assert.equal(log.page({ search: row.user }).total, 1);

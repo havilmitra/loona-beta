@@ -24,7 +24,6 @@
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@types/tz-lookup": "^6.1.2",
-    "@wllama/wllama": "4.1.0",
     "astronomy-engine": "^2.1.19",
     "autoprefixer": "^10.7.1",
     "class-variance-authority": "^0.7.1",

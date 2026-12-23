@@ -1,6 +1,6 @@
 import {router} from "./openrouter.mjs";
-import {dashboard,usage} from "./analytics.mjs";
-import {compare,models,localQwen} from "./comparison.mjs";
+import {dashboard} from "./analytics.mjs";
+import {compare,models} from "./comparison.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 
@@ -117,18 +117,12 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
           if(![7,30,90].includes(req.body.days))return res.status(400).json({error:"Invalid dashboard period."});
           return res.json(dashboard(db,req.body.days))
         }
-        if(["compare","qwenInput","qwenSave"].includes(action)){
+        if(action==="compare"){
           const {entry,confirmed}=req.body;
           if(!Number.isSafeInteger(entry)||confirmed!==true)return res.status(400).json({error:"Confirm the comparison first."});
           const row=qaLog.entry(entry);
           if(!row)return res.status(404).json({error:"This exchange is no longer available."});
           if(comparing.has(entry)||comparing.size>=2)return res.status(409).json({error:"Comparison in progress. Try again shortly."});
-          if(action!=="compare"){
-            const result=localQwen(row,action==="qwenInput"?undefined:req.body.answer??null);
-            if(!result)return res.status(409).json({error:"Invalid answer or a Qwen result already exists. Refresh the log."});
-            if(result.review){qaLog.save(entry,result.review);usage(result.review.answers.qwen.model,"Local comparison",true)}
-            return res.json(result);
-          }
           if(req.body.viaRouter !== undefined && (typeof req.body.viaRouter !== "boolean" || (req.body.viaRouter && !router)))
             return res.status(400).json({error:"Invalid or unavailable OpenRouter selection."});
           comparing.add(entry);

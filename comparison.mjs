@@ -1,75 +1,20 @@
-import {router, routed} from "./openrouter.mjs";
-import { usage } from "./analytics.mjs";
+import {router, routed, qwenSession, qwenModel} from "./openrouter.mjs";
+import { delivered, normalizeReview } from "./review-models.mjs";
 import { randomInt } from "node:crypto";
 import * as claude from "./claude.mjs";
 import * as gemini from "./gemini.mjs";
 
 const env = process.env;
-const qwenModel = "Qwen3-4B-Instruct-2507";
-const endpoint = env.QWEN_BASE_URL?.trim() || "";
-const qwenKey = env.QWEN_API_KEY?.trim();
 export const models = {
   claude: env.ANTHROPIC_API_KEY?.trim() ? claude.model : null,
-  qwen:
-    qwenKey && /^https:\/\//.test(endpoint) && /qwen/i.test(qwenModel)
-      ? qwenModel
-      : null,
+  qwen: router ? qwenModel : null,
   gemini:
     env.GEMINI_API_KEY?.trim() && /^gemini-[a-z0-9.-]+$/.test(gemini.model)
       ? gemini.model
       : null,
 };
-export function original(model) {
-  if (model.includes("qwen3-235b")) return "original";
-  return (
-    Object.keys(models).find((k) => model.toLowerCase().includes(k)) ||
-    "original"
-  );
-}
-
 async function generate(name, { rules, history, prompt }, signal) {
-  if (name === "qwen") {
-    try {
-      const messages = [
-        { role: "system", content: rules },
-        ...history.map((m) =>
-          m.type === "user"
-            ? { role: "user", content: m.text }
-            : { role: "assistant", content: m.response.join("") },
-        ),
-        { role: "user", content: prompt },
-      ];
-      const r = await fetch(endpoint.replace(/\/$/, "") + "/chat/completions", {
-        method: "POST",
-        redirect: "error",
-        signal,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + qwenKey,
-        },
-        body: JSON.stringify({
-          model: qwenModel,
-          messages,
-          max_tokens: 2048,
-          temperature: 0.65,
-        }),
-      });
-      if (!r.ok) throw Error();
-      const data = await r.json();
-      if (data.model !== qwenModel) throw Error();
-      const first = data.choices?.[0];
-      if (first?.finish_reason !== "stop") throw Error();
-      usage(qwenModel, "Comparison", true, {
-        input: data.usage?.prompt_tokens,
-        output: data.usage?.completion_tokens,
-      });
-      return first.message.content;
-    } catch (e) {
-      usage(qwenModel, "Comparison", false);
-      throw e;
-    }
-  }
-  const session =
+  const session = name === "qwen" ? qwenSession :
     name === "claude" ? claude.claudeSession : gemini.geminiSession;
   return (
     await session(rules, history).promptWithMeta(prompt, {
@@ -132,37 +77,10 @@ function prepare(row) {
     history: [],
     prompt: row.question,
   };
-  const review = JSON.parse(row.review || "null") || {
-    answers: {
-      [original(row.model)]: {
-        answer: row.answer,
-        model: row.model,
-        original: true,
-      },
-    },
-    scores: {},
+  const review = normalizeReview(JSON.parse(row.review || "null")) || {
+    answers: delivered(row), scores: {},
   };
   return { snapshot, input, review };
-}
-export function localQwen(row, text) {
-  const { input, review } = prepare(row);
-  if (review.answers.qwen) return null;
-  if (text === undefined) return { input };
-  if (
-    typeof text !== "string" ||
-    !text.trim() ||
-    text.length > 12000 ||
-    /<think>/i.test(text)
-  )
-    return null;
-  review.answers.qwen = {
-    answer: text.trim(),
-    model: qwenModel + " (admin browser)",
-    local: true,
-  };
-  review.scores = {};
-  delete review.judge;
-  return { review, errors: [] };
 }
 export async function compare(row, save, active, viaRouter = false) {
   if (viaRouter && !router) throw Error();

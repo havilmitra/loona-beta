@@ -17,7 +17,6 @@ import {
   formatPoint,
   moonPhaseName,
 } from "./astro.mjs";
-import { existsSync } from "node:fs";
 import { rateLimit } from "express-rate-limit";
 import { createHash } from "node:crypto";
 
@@ -50,7 +49,6 @@ function sky(now = new Date()) {
     (motion < 0 ? " retrograde." : " direct, not retrograde.")
   );
 }
-const path = "models/loona.gguf";
 const signs =
   "Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces Unknown".split(
     " ",
@@ -69,31 +67,12 @@ Treat personal questions about relationships, marriage, life choices, work, feel
 ${safetyRule}`;
 const system =
   "You are Loona. Give practical, plainspoken answers. Avoid slogans and flattery. Astrology is for reflection, never prediction or diagnosis. Do not invent events, transits, placements or personal details. Avoid medical and financial advice.";
-let engine,
-  failed = false;
-async function load() {
-  const { getLlama, LlamaChatSession } = await import("node-llama-cpp");
-  const llama = await getLlama({ gpu: false, build: "never" });
-  const model = await llama.loadModel({ modelPath: path });
-  const context = await model.createContext({ contextSize: 8192, threads: 4 });
-  return { context, LlamaChatSession };
-}
-let tail = Promise.resolve(),
-  pending = 0;
+let pending = 0;
 const cache = new Map();
-function schedule(task) {
+async function schedule(task) {
   pending++;
-  if (hosted)
-    return task().finally(() => {
-      pending--;
-    });
-  const work = tail.then(task);
-  tail = work
-    .catch(() => {})
-    .finally(() => {
-      pending--;
-    });
-  return work;
+  try { return await task(); }
+  finally { pending--; }
 }
 export function installAI(app, plans, qaLog) {
   // More can only expand an existing, account-owned exchange. Never accept
@@ -150,7 +129,7 @@ export function installAI(app, plans, qaLog) {
     });
   app.get("/api/ai/status", (req, res) =>
     res.json({
-      available: !!req.account && (hosted || (existsSync(path) && !failed)),
+      available: !!req.account && hosted,
     }),
   );
   app.post(
@@ -247,7 +226,7 @@ export function installAI(app, plans, qaLog) {
             : "unspecified") +
           ". Suggest one specific way these two people could connect today, grounded in both charts. Explain the idea in everyday language and give a natural example invitation. Avoid assumptions about either person.";
       } else return res.sendStatus(400);
-      if ((!hosted && !existsSync(path)) || pending >= (hosted ? 8 : 5))
+      if (!hosted || pending >= 8)
         return res.sendStatus(503);
       const at = req.body.noon;
       const localNoon =
@@ -382,29 +361,8 @@ Keep the whole reading under 80 words. Be brief about the past early in the mont
           if (cancel.signal.aborted) throw Error();
           if (kind !== "chat" && cache.has(cacheKey))
             return cache.get(cacheKey);
-          let sequence, session;
+          const session = sessionFor(rules, history);
           try {
-            if (hosted) session = sessionFor(rules, history);
-            else {
-              engine ??= load().catch((e) => {
-                failed = true;
-                engine = null;
-                throw e;
-              });
-              const { context, LlamaChatSession } = await engine;
-              failed = false;
-              sequence = context.getSequence();
-              session = new LlamaChatSession({
-                contextSequence: sequence,
-                systemPrompt: rules,
-              });
-
-              if (history.length)
-                session.setChatHistory([
-                  { type: "system", text: rules },
-                  ...history,
-                ]);
-            }
             let prefix = "";
             const streamChat = (delta) => {
               prefix += delta;
@@ -509,7 +467,6 @@ Keep the whole reading under 80 words. Be brief about the past early in the mont
             return answer;
           } finally {
             session?.dispose?.();
-            sequence?.dispose();
           }
         });
         if (cancel.signal.aborted || res.destroyed) throw Error("Canceled");

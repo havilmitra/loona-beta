@@ -1,3 +1,4 @@
+import { normalizeReview } from "./review-models.mjs";
 import { topicFor, topics } from "./topics.mjs";
 import { createHash } from "node:crypto";
 
@@ -156,7 +157,7 @@ export function createQaLog(db) {
           .map(({ account, created, review, ...rest }) => ({
             ...rest,
             topic: topicFor(rest.question),
-            review: JSON.parse(review || "null"),
+            review: normalizeReview(JSON.parse(review || "null")),
             date: new Date(created).toISOString(),
             user: userCode(account),
           })),

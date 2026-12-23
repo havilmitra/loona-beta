@@ -977,7 +977,7 @@ function Chat({
       )}
 
       {web && !guest && beta && (
-        <small className="block mt-2">More expands a saved answer with the same AI and uses no extra question. Beta admins can review and export questions and answers for 90 days. For comparison, Anthropic, Google, OpenAI, OpenRouter and a local Qwen model may process questions, chart context and recent chat. Clear chat to remove saved log entries. Avoid sensitive details.</small>
+        <small className="block mt-2">More expands a saved answer with the same AI and uses no extra question. Beta admins can review and export questions and answers for 90 days. For comparison, Anthropic, Google, OpenAI and OpenRouter may process questions, chart context and recent chat. Clear chat to remove saved log entries. Avoid sensitive details.</small>
       )}
       {web && !guest && messages.length > 0 && (
         <button
@@ -2256,7 +2256,7 @@ function aiName(provider: string) {
   return provider === "openrouter" ? "Qwen3-235B via OpenRouter and its inference providers" :
     provider === "claude" ? "Anthropic (Claude Sonnet)" :
     provider === "gemini" ? "Google Gemini" :
-    provider === "local" ? "Loona’s local model" : "The configured AI provider";
+    "The configured AI provider";
 }
 function PreviewInfo({ provider }) {
   return (
@@ -2294,7 +2294,7 @@ function PreviewInfo({ provider }) {
         email.
       </p>
       <h3>Beta question review</h3>
-      <p>Beta admins can search and export submitted Ask Loona questions (including failed and declined messages) and answers for quality analysis. For quality comparisons, the admin may send a question, the original chart prompt and relevant history to Google Gemini, Anthropic and Qwen running in the admin browser or on Loona’s Qwen server. Claude may score the answers. Admins can also send the same context through OpenRouter to Google for a Gemini reply and to OpenAI with the answers for scoring. Loona also counts app interactions in five-minute intervals and records AI request totals, token usage and failures for 90 days. The log includes this context, comparisons, a user code, time, AI model and response time. Text can identify you. Entries expire after 90 days. Clearing chat or deleting your account removes the live log entries. Exports and backups may retain copies.</p>
+      <p>Beta admins can search and export submitted Ask Loona questions (including failed and declined messages) and answers for quality analysis. For quality comparisons, the admin may send a question, the original chart prompt and relevant history to Google Gemini, Anthropic and Qwen3-235B via OpenRouter. Claude may score the answers. Admins can also send the same context through OpenRouter to Google for a Gemini reply and to OpenAI with the answers for scoring. Loona also counts app interactions in five-minute intervals and records AI request totals, token usage and failures for 90 days. The log includes this context, comparisons, a user code, time, AI model and response time. Text can identify you. Entries expire after 90 days. Clearing chat or deleting your account removes the live log entries. Exports and backups may retain copies.</p>
       <h3>Other services</h3>
       <p>
         When email delivery is enabled, Resend processes your email address and

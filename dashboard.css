@@ -394,9 +394,6 @@ main:has(.dash) {
 .dash .qaReview article summary {
   font-size: 16px;
 }
-.dash .betaPanel .localQwen input {
-  width: auto;
-}
 @media (max-width: 1160px) {
   .dash {
     grid-template-columns: 182px minmax(0, 1fr);

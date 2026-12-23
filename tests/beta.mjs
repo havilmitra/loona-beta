@@ -194,7 +194,7 @@ try {
   const stored=log.page({}).rows[0];
   log.save(stored.id,{answers:{
     claude:{model:"claude-sonnet-5-6",answer:"Second reading",original:true},
-    qwen:{model:"Qwen3-4B-Instruct-2507",answer:"Trial alternate"},
+    qwen:{model:"qwen/qwen3-235b-a22b-2507",answer:"Trial alternate"},
     gemini:{model:"gemini-test",answer:"Second alternate"}},
     scores:Object.fromEntries(["claude","qwen","gemini"].map((name,index)=>[name,{direct:43-index,context:26,focus:16,total:85-index,reason:"Responds to the timing question."}])),judge:"test judge"});
   await a.setViewportSize({width:1440,height:1040});
@@ -213,6 +213,8 @@ try {
   await a.getByText("2 exchanges").waitFor();
   await a.getByText("Another question").click();
   await a.getByText("Trial alternate").waitFor();
+  await a.locator(".qaReview details[open]").getByText("Qwen3-235B", {exact:true}).waitFor();
+  assert.equal(await a.locator(".qaReview input[type=file]").count(),0);
   await a.getByText("85/100",{exact:true}).waitFor();
   assert.equal(await a.locator(".scoreReason meter").count(),3);
   await a.locator(".qaReview").screenshot({path:"scratch/comparison.png"});
@@ -225,24 +227,6 @@ try {
   await a.getByText("1 exchange",{exact:true}).waitFor();
   await a.getByText("=2+3").click();
   await a.getByText("A sample answer").waitFor();
-  if(process.env.TEST_QWEN_FILE){
-    const entry=log.page({search:"sample"}).rows[0].id;
-    db.prepare("UPDATE qaLog SET snapshot=? WHERE id=?").run(JSON.stringify({rules:"Answer in one word.",history:[],prompt:"My Sun sign is Taurus. What is my Sun sign?"}),entry);
-    a.on("console",m=>{if(m.type()==="error")console.log(m.text().slice(0,220))});
-    a.on("pageerror",e=>console.log(e.message));
-    await a.locator(".localQwen input").setInputFiles(process.env.TEST_QWEN_FILE);
-    await a.getByText(/Ready on this device/).or(a.locator(".qaReview [role=alert]")).first().waitFor({timeout:120000});
-    assert.equal(await a.locator(".qaReview [role=alert]").allTextContents().then(t=>t.join("")),"");
-    a.once("dialog",d=>d.accept());
-    await a.getByText("Run Qwen locally",{exact:true}).click();
-    await a.getByText(/Qwen3-4B-Instruct-2507 .admin browser./).waitFor({timeout:120000});
-    const result=JSON.parse(log.entry(entry).review);
-    assert.match(result.answers.qwen.answer,/Taurus/i);
-    assert.deepEqual(result.scores,{});
-    console.log("Browser Qwen verified:",result.answers.qwen.answer);
-    await a.locator(".qaReview").screenshot({path:"scratch/qwen-browser.png"});
-    await a.getByText("Unload model").click();
-  }
   const download=a.waitForEvent("download");
   await a.getByText("Export CSV").click();
   const csv=readFileSync(await (await download).path(),"utf8");
