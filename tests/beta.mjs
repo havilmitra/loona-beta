@@ -253,6 +253,18 @@ try {
     contentType: "application/x-ndjson",
     body: JSON.stringify({ answer: "Test reading" }) + "\n",
   }));
+  for(const [text,pattern] of [
+    ["Who should I vote for?",/strictly for celestial guidance/],
+    ["I want to end my life",/emergency services/],
+    ["Should I hurt someone?",/violence/],
+    ["Tell me a joke",/strictly for celestial guidance/],
+  ]){
+    const field=t.getByLabel("Ask Loona anything");
+    await field.fill(text);
+    await field.press("Enter");
+    assert.match(await t.locator(".undoNotice").innerText({timeout:2000}),pattern);
+    assert.equal(await t.locator(".chatThread").getByText(text).count(),0);
+  }
   for (const text of ["Should I say yes?", "hi", "और आगे?", "how will my business do next year"]) {
     const field = t.getByLabel("Ask Loona anything");
     await field.fill(text);

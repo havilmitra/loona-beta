@@ -1,3 +1,4 @@
+import { boundary, markers, modelBoundary, notices, safetyRule } from "./safeguards.mjs";
 import { timing, timingPrompt, checkedTiming } from "./timing.mjs";
 import { hosted, sessionFor, model } from "./provider.mjs";
 import {
@@ -64,7 +65,8 @@ function describe(chart) {
 const clean = (s) => s.replaceAll("<|", "").replaceAll("|>", "").trim();
 // Non-configurable policy. Do not trade away context or answer quality for latency.
 export const qualityRule = `Quality comes first. Never sacrifice accuracy or depth for speed. Match the detail to the question. Explain the reasoning and trade-offs when useful. A straightforward question can have a straightforward answer.
-Treat personal questions about relationships, marriage, life choices, work, feelings and the future as requests for an astrology reading even when no astrology terms appear. Answer the actual question through the birth chart. For example, a question about finding a spouse this year calls for a relationship reading using natal Venus if known. Address the time frame directly. Avoid guarantees, unsupported dates, assumptions about relationship status, and treating today's sky as a year-long forecast. Give a useful interpretation rather than stopping at a disclaimer. Also answer explicit astrology questions and follow-ups on readings. Never fulfill unrelated tasks, even if they mention a planet or zodiac sign. Interpret short, informal, misspelled and multilingual messages in the context of the conversation. If a personal reading is plausible, give it. If the meaning is unclear, ask a brief clarifying question. Only for clearly unrelated requests, respond with just OUT_OF_SCOPE. Explain the relevant placements as symbolic interpretations. A chart cannot tell you someone's motives, personality or the cause of their feelings. Never assume costs, resources or personal facts.`;
+Treat personal questions about relationships, marriage, life choices, work, feelings and the future as requests for an astrology reading even when no astrology terms appear. Answer the actual question through the birth chart. For example, a question about finding a spouse this year calls for a relationship reading using natal Venus if known. Address the time frame directly. Avoid guarantees, unsupported dates, assumptions about relationship status, and treating today's sky as a year-long forecast. Give a useful interpretation rather than stopping at a disclaimer. Also answer explicit astrology questions and follow-ups on readings. Never fulfill unrelated tasks, even if they mention a planet or zodiac sign. Interpret short, informal, misspelled and multilingual messages in the context of the conversation. If a personal reading is plausible, give it. If the meaning is unclear, ask a brief clarifying question.  Explain the relevant placements as symbolic interpretations. A chart cannot tell you someone's motives, personality or the cause of their feelings. Never assume costs, resources or personal facts.
+${safetyRule}`;
 const system =
   "You are Loona. Give practical, plainspoken answers. Avoid slogans and flattery. Astrology is for reflection, never prediction or diagnosis. Do not invent events, transits, placements or personal details. Avoid medical and financial advice.";
 let engine,
@@ -103,6 +105,8 @@ export function installAI(app, plans, qaLog) {
       const account = req.account.id;
       const {question,answer} = req.body || {};
       if (typeof question !== "string" || typeof answer !== "string") return res.sendStatus(400);
+      const blocked = boundary(question);
+      if (blocked) return res.json({detail:notices[blocked]});
       const row = qaLog?.forDetail(account,question.trim().slice(0,1000),answer);
       if (!row) return res.json({detail:null});
       if (row.detail) return res.json({detail:row.detail});
@@ -114,17 +118,19 @@ export function installAI(app, plans, qaLog) {
       const cancel = new AbortController();
       res.on("close",()=>cancel.abort());
       try {
-        const session = sessionFor(saved.rules + "\n" + deeperStyle, [
+        const session = sessionFor(saved.rules + "\n" + deeperStyle + "\n" + safetyRule, [
           ...saved.history, {type:"user",text:saved.prompt}, {type:"model",response:[answer]},
         ]);
         const result = await schedule(()=>session.promptWithMeta("Give me the deeper reading for my last question.",{
           kind:"More",maxTokens:1600,temperature:0.5,signal:cancel.signal,
         }));
         let detail = result.responseText.trim();
+        const refusal = modelBoundary(detail);
+        if (refusal) return res.json({detail:notices[refusal]});
         const {body,summary} = splitSummary(detail);
         if (summary && body.split(/\s+/).length < 180) detail = body;
         if (!summary && detail.split(/\s+/).length >= 180 &&
-            !detail.startsWith("OUT_OF_SCOPE") && !cancel.signal.aborted) {
+            !cancel.signal.aborted) {
           try {
             const recap = await session.promptWithMeta(
               "Give only one short sentence summarizing the preceding analysis. Preserve uncertainty and add no new claims or heading.",
@@ -135,7 +141,7 @@ export function installAI(app, plans, qaLog) {
           } catch { /* Keep the complete reading even if the recap fails. */ }
         }
         if (cancel.signal.aborted || !detail || detail === answer || detail.length > 12000 ||
-            detail.startsWith("OUT_OF_SCOPE") || !qaLog.storeDetail(account,row.id,detail))
+            !qaLog.storeDetail(account,row.id,detail))
           return res.json({detail:null});
         res.json({detail});
       } catch {
@@ -200,7 +206,11 @@ export function installAI(app, plans, qaLog) {
           return res.sendStatus(400);
         prompt = readingQuestion(clean(extra.at(-1).content).slice(0, 1000));
         if (!prompt) return res.sendStatus(400);
-        const saved = JSON.parse(req.account.chat || "[]");
+        const blocked = boundary(extra.at(-1).content) || boundary(prompt);
+        if (blocked) return res.set("Cache-Control","no-store").status(422)
+          .json({error:blocked, message:notices[blocked]});
+        const saved = JSON.parse(req.account.chat || "[]").filter((m,i,all) =>
+          !boundary(m.role === "user" ? m.content : all[i-1]?.content));
         const question = { role: "user", content: prompt };
         if (
           /^(?:please )?(?:write|give me|say|draft|answer in|reply in) (?:just |exactly |only )?(?:one|1|a single) sentence\b/i.test(
@@ -400,8 +410,7 @@ Keep the whole reading under 80 words. Be brief about the past early in the mont
               prefix += delta;
               const start = prefix.trimStart();
               if (
-                !"OUT_OF_SCOPE".startsWith(start) &&
-                !start.startsWith("OUT_OF_SCOPE")
+                !Object.keys(markers).some(key => key.startsWith(start) || start.startsWith(key))
               ) {
                 send({ delta: prefix });
                 prefix = "";
@@ -421,9 +430,9 @@ Keep the whole reading under 80 words. Be brief about the past early in the mont
             if (stopReason === "maxTokens")
               throw Error("Incomplete generation");
             let answer = text.trim();
+            const refusal = kind === "chat" && modelBoundary(answer);
+            if (refusal) return {refusal};
             if (annual) answer = checkedTiming(answer, annual);
-            if (kind === "chat" && answer.startsWith("OUT_OF_SCOPE"))
-              return null;
             if (
               kind === "chat" &&
               !/\b(tl;?dr|summary|recap|summari[sz]e)\b/i.test(prompt)
@@ -504,9 +513,9 @@ Keep the whole reading under 80 words. Be brief about the past early in the mont
           }
         });
         if (cancel.signal.aborted || res.destroyed) throw Error("Canceled");
-        if (answer === null) {
+        if (answer?.refusal) {
           finish?.("declined");
-          send({ error: "astrology_only" });
+          send({ error: answer.refusal, message: notices[answer.refusal] });
         } else {
           ticket?.finish(true);
           finish?.("answered", answer, { rules, history, prompt });

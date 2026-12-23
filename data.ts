@@ -1,3 +1,4 @@
+import { notices } from "./safeguards.mjs";
 import { chart } from "./astro.mjs";
 export {
   chart,
@@ -60,7 +61,10 @@ export async function ai(
         extra,
       }),
     });
-    if (r.status === 422) throw Error("astrology_only");
+    if (r.status === 422) {
+      const {error} = await r.json();
+      throw Error(Object.hasOwn(notices,error) ? error : "astrology_only");
+    }
     if (r.status === 402 || r.status === 409)
       throw Error(r.status === 402 ? "quota" : "busy");
     if (!r.ok || !r.body) throw Error("Unavailable");
@@ -76,7 +80,7 @@ export async function ai(
       buffer = parts.pop()!;
       for (const part of parts) {
         const event = JSON.parse(part);
-        if (event.error === "astrology_only") throw Error("astrology_only");
+        if (Object.hasOwn(notices,event.error)) throw Error(event.error);
         if (event.delta) {
           text += event.delta;
           onText?.(text);

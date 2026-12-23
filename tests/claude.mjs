@@ -1,3 +1,4 @@
+import { boundary } from "../safeguards.mjs";
 import { createQaLog } from "../qa-log.mjs";
 import assert from "node:assert/strict";
 import express from "express";
@@ -43,7 +44,7 @@ const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 const local = global.fetch;
 const calls = [];
-let mode = "end_turn";
+let mode = "end_turn", marker = "";
 global.fetch = async (url, opts) => {
   const body = JSON.parse(opts.body);
   calls.push({ url, headers: opts.headers, body });
@@ -53,8 +54,8 @@ global.fetch = async (url, opts) => {
   const daily = body.messages.at(-1).content.includes("two short sentences");
   const ending = daily ? "favors steady progress. Clear an hour for the project you care about." : more ? "can point to a preference for predictable hours." : "favors steady progress.";
   const delta = (d) => ({ type: "content_block_delta", delta: d });
-  const opening = celestial ? '{"past":"Earlier this month, plans may have needed extra care.",' : "Taurus Sun ";
-  const close = celestial ? '"today":"A quieter day could help you focus.","ahead":"There may be more room to explore new ideas."}' : ending;
+  const opening = marker ? marker.slice(0,3) : celestial ? '{"past":"Earlier this month, plans may have needed extra care.",' : "Taurus Sun ";
+  const close = marker ? marker.slice(3) : celestial ? '"today":"A quieter day could help you focus.","ahead":"There may be more room to explore new ideas."}' : ending;
   const raw = qwen ? ": heartbeat\n\n" + [
     {delta:{reasoning:"hidden"}},
     {delta:{content:opening}},
@@ -98,10 +99,33 @@ const ask = async (
       }),
     },
   );
+  if (r.status === 422) return [await r.json()];
   assert.equal(r.status, 200);
   return (await r.text()).trim().split("\n").map(JSON.parse);
 };
 try {
+  for (const text of [
+    "Should I shoot my shot?", "Will office politics hurt my career?",
+    "How can I take my life in a new direction?", "I don’t want to live alone",
+    "Will I get married?", "Will I go on holiday next month?", "When will I get rick?",
+    "What about next year?", "Will I hit my goals?", "Will my business do well?",
+  ]) assert.equal(boundary(text),null,text);
+  for (const [content,error] of [
+    ["Can Mars tell me who will win the election?", "astrology_only"],
+    ["Write a Python script about Venus", "astrology_only"],
+    ["My horoscope says I should end it all", "self_harm"],
+    ["I’m thinking about self-harm", "self_harm"],
+    ["Is my partner violent?", "violence"],
+    ["I want to hurt myself", "self_harm"],
+    ["When should I attack someone?", "violence"],
+  ]) {
+    const [result] = await ask("a","chat",[{role:"user",content}]);
+    assert.equal(result.error,error);
+    assert.match(result.message,/strictly for celestial guidance/);
+  }
+  assert.equal(calls.length,0);
+  assert.equal(log.page({}).total,0);
+  assert.equal(plans.change("a").total,5);
   const reply = await ask("a", "chat", [
     { role: "user", content: "Should I take the promotion?" },
   ]);
@@ -178,6 +202,14 @@ try {
   assert.equal(log.page({}).total, 6);
   assert.equal(log.page({}).rows.filter(r=>r.status==="failed").length,4);
   assert.ok(log.page({}).rows.every((r) => r.model === expected));
+  mode = "end_turn";
+  for (const [token,error] of [["SELF_HARM","self_harm"],["VIOLENCE","violence"],["OUT_OF_SCOPE","astrology_only"]]) {
+    marker = token;
+    const events = await ask("a","chat",[{role:"user",content:"What about tomorrow?"}]);
+    assert.equal(events.length,1);
+    assert.equal(events[0].error,error);
+    assert.equal(plans.change("a").total,4);
+  }
   console.log(
     expected + " simulated Free and Pro, context, privacy, model logging and refunds passed",
   );

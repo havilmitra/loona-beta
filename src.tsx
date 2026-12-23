@@ -5,7 +5,8 @@ import { dailyTips } from "./daily-tips.mjs";
 import { dailyAreas, monthContext, homeReading } from "./astro.mjs";
 import { BetaPanel } from "./Beta";
 import { expandReading } from "./reading.mjs";
-import { chartFocus, scopeNotice } from "./conversation.mjs";
+import { boundary, notices } from "./safeguards.mjs";
+import { chartFocus } from "./conversation.mjs";
 import { usePlan, Plans, Balance, ProBadge, ProAccess } from "./Plans";
 import { NotificationSettings, ForecastNotice } from "./Notifications";
 import { LunarDisc, WeekStrip, useMobileViewport } from "./Mobile";
@@ -760,8 +761,8 @@ function ChatAnswer({ person, messages, index, remote }) {
   const [expanded, toggle] = useState(false);
   const id = React.useId();
   const answer = messages[index].content;
-  const expandable = answer.trim().split(/\s+/).length <= 100 ||
-    /\b(?:next year|this year|rest of the year|20\d\d)\b/i.test(messages[index - 1]?.content ?? "");
+  const expandable = !boundary(messages[index-1]?.content) && (answer.trim().split(/\s+/).length <= 100 ||
+    /\b(?:next year|this year|rest of the year|20\d\d)\b/i.test(messages[index - 1]?.content ?? ""));
   const reading = React.useMemo(
     () =>
       expanded && !loading ? detail || expandReading(person, messages.slice(0, index), answer) : null,
@@ -863,6 +864,11 @@ function Chat({
   ]);
   async function send(t: string) {
     if (!t.trim() || busy) return;
+    const blocked = boundary(t);
+    if (blocked) {
+      report(notices[blocked]);
+      return;
+    }
     if (plan?.current?.total === 0) {
       type(t);
       plan.open();
@@ -899,7 +905,7 @@ function Chat({
         return;
       }
       if (web) {
-        if (e.message === "astrology_only") report(scopeNotice);
+        if (Object.hasOwn(notices,e.message)) report(notices[e.message]);
         else if (e.message === "quota") plan?.open();
         else if (e.message === "busy")
           report("Another answer is in progress. Try again when it finishes.");
@@ -1079,7 +1085,7 @@ function Chat({
         ) : (
           <Button
             aria-label="Send"
-            disabled={busy || !input.trim() || plan?.current?.total === 0}
+            disabled={busy || !input.trim()}
             onClick={() => send(input)}
           >
             <ArrowUp />

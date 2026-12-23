@@ -114,9 +114,6 @@ export function splitSummary(text) {
   return { body: lines.join("\n").trim(), summary: line };
 }
 
-export const scopeNotice =
-  "I can read your chart for questions about love, work or what’s ahead. Try “Will I find love this year?” No question used.";
-
 // Normalize intent for chart selection only. Preserve the original chat text.
 export function readingQuestion(text = "") {
   return text
