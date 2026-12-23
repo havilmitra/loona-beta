@@ -1,3 +1,4 @@
+import {checkRouter, routerState} from "./openrouter.mjs";
 import {installMetrics} from "./analytics.mjs";
 import { createQaLog } from "./qa-log.mjs";
 import { provider, model } from "./provider.mjs";
@@ -118,7 +119,7 @@ if(beta){
 }
 beta?.install(app, qaLog);
 app.get("/api/access", (_req, res) =>
-  res.json({ beta: !!beta, email: !!enabled, provider, model, gemini: provider === "gemini" }),
+  res.json({ comparisonGateway: routerState, beta: !!beta, email: !!enabled, provider, model, gemini: provider === "gemini" }),
 );
 function state(a) {
   return a
@@ -551,3 +552,5 @@ app.use((err, req, res, next) =>
 app.listen(Number(process.env.PORT || 3000), localProxy ? "127.0.0.1" : "0.0.0.0", () =>
   console.log("Loona web ready"),
 );
+
+if (beta) void checkRouter();

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { createQaLog } from "../qa-log.mjs";
 Object.assign(process.env, {
+  OPENROUTER_API_KEY: "test-router",
   QWEN_BASE_URL: "https://qwen.invalid/v1",
   QWEN_API_KEY: "test-q",
   ANTHROPIC_API_KEY: "test-a",
@@ -96,6 +97,52 @@ assert.equal(second.review.scores.claude.total, 93);
 assert.equal(second.review.scores.gemini.total, 75);
 await run();
 assert.equal(calls, 5);
+const gateway = await import("../openrouter.mjs");
+global.fetch = async (url, opts) => {
+  assert.equal(url, "https://openrouter.ai/api/v1/key");
+  assert.equal(opts.headers.Authorization, "Bearer test-router");
+  return Response.json({data:{label:"private"}});
+};
+await gateway.checkRouter();
+assert.equal(gateway.routerState, "authenticated");
+let routedCalls = 0, fail = true;
+global.fetch = async (url, opts) => {
+  routedCalls++;
+  assert.equal(url,"https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(opts.headers.Authorization,"Bearer test-router");
+  assert.equal(opts.redirect,"error");
+  assert.ok(!opts.body.includes("private-account"));
+  const {provider,model,messages} = JSON.parse(opts.body);
+  assert.deepEqual(provider,{data_collection:"deny",zdr:true});
+  let content = "Router Gemini reply";
+  if(model === gateway.router.judge) {
+    if (fail) return new Response("private failure",{status:402});
+    const {answers} = JSON.parse(messages[1].content);
+    assert.ok(answers.every(a => Object.keys(a).join() === "id,text"));
+    content = JSON.stringify(answers.map(({id})=>({id,direct:40,context:25,focus:15,reason:"Relevant"})));
+  } else {
+    assert.equal(model,gateway.router.gemini);
+    assert.equal(messages[1].content,"My shop");
+  }
+  return Response.json({model,choices:[{finish_reason:"stop",message:{content}}]});
+};
+const reviewViaRouter = () => compare(lookup(),r=>log.save(1,r),lookup,true);
+const failed = await reviewViaRouter();
+assert.equal(failed.errors.length,1);
+assert.equal(failed.review.judge,second.review.judge);
+assert.equal(failed.review.scores.claude.total,93);
+fail = false;
+assert.equal((await reviewViaRouter()).review.scores.claude.total,80);
+await reviewViaRouter();
+assert.equal(routedCalls,2);
+const fresh = structuredClone(second.review);
+delete fresh.answers.gemini;
+log.save(1,fresh);
+const result = await reviewViaRouter();
+assert.equal(result.review.answers.gemini.answer,"Router Gemini reply");
+assert.equal(result.review.answers.qwen.answer,"Alternative Q");
+assert.match(result.review.judge,/OpenRouter/);
+assert.equal(routedCalls,4);
 const row = log.page({}).rows[0];
 assert.equal(log.page({ search: row.user }).total, 1);
 assert.ok(!JSON.stringify(row).includes("My shop"));

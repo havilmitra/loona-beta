@@ -1,3 +1,4 @@
+import {router} from "./openrouter.mjs";
 import {dashboard,usage} from "./analytics.mjs";
 import {compare,models,localQwen} from "./comparison.mjs";
 import { randomBytes, createHash } from "node:crypto";
@@ -128,9 +129,11 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
             if(result.review){qaLog.save(entry,result.review);usage(result.review.answers.qwen.model,"Local comparison",true)}
             return res.json(result);
           }
+          if(req.body.viaRouter !== undefined && (typeof req.body.viaRouter !== "boolean" || (req.body.viaRouter && !router)))
+            return res.status(400).json({error:"Invalid or unavailable OpenRouter selection."});
           comparing.add(entry);
           try{
-            const result=await compare(row,review=>qaLog.save(entry,review),()=>member(id)?.owner&&qaLog.entry(entry));
+            const result=await compare(row,review=>qaLog.save(entry,review),()=>member(id)?.owner&&qaLog.entry(entry),req.body.viaRouter);
             return res.json(result);
           }catch{
             return res.status(409).json({error:"Cannot save this comparison. Refresh the log."});
@@ -138,7 +141,7 @@ export function betaAccess(db, setup = process.env.LOONA_FIRST_ADMIN) {
         }
         if (action === "qa") {
           const page = qaLog.page(req.body);
-          return page ? res.json({...page,models}) : res.status(400).json({ error: "Invalid log filter." });
+          return page ? res.json({...page,models,router}) : res.status(400).json({ error: "Invalid log filter." });
         }
         let invite;
         if (action === "invite") {

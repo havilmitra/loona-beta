@@ -21,14 +21,18 @@ function answers(row) {
   );
 }
 
-function Comparison({ row, models, run, busy, local }) {
+function Comparison({ row, models: direct, run, busy, local, router }) {
+  const [optIn, setOptIn] = useState(false);
+  const viaRouter = !!router && optIn;
+  const models = viaRouter ? {...direct, gemini: router.gemini} : direct;
+  const judge = viaRouter ? "OpenRouter · " + router.judge : models.claude;
   const [message, setMessage] = useState("");
   const [waiting, setWaiting] = useState(false);
   const replies = answers(row),
     scores = row.review?.scores || {};
   const missing = keys.filter((k) => models[k] && !replies[k]);
   const canRun =
-    missing.length > 0 || (models.claude && !Object.keys(scores).length);
+    missing.length > 0 || (judge && (!Object.keys(scores).length || (viaRouter && row.review?.judge !== judge)));
   async function start(localOnly = false) {
     if (
       localOnly &&
@@ -37,7 +41,7 @@ function Comparison({ row, models, run, busy, local }) {
       )
     )
       return;
-    const targets = missing.map((k) => names[k]).join(", ");
+    const targets = missing.map((k) => viaRouter && k === "gemini" ? router.gemini + " via OpenRouter" : k === "qwen" && local ? "Qwen on this device" : names[k]).join(", ");
     if (
       !localOnly &&
       !window.confirm(
@@ -50,17 +54,17 @@ function Comparison({ row, models, run, busy, local }) {
             targets +
             "? "
           : "") +
-          (models.claude
-            ? "Claude will receive the available answers and context for scoring. "
+          (judge
+            ? (viaRouter ? judge + " (OpenAI)" : "Claude") + " will receive the available answers and context for scoring. "
             : "") +
-          "Only proceed if authorized to share this text. API charges may apply.",
+          "New scores replace previous scores. Only proceed if authorized to share this text. API charges may apply.",
       )
     )
       return;
     setWaiting(true);
     setMessage("");
     try {
-      const result = await run(row.id, local && !replies.qwen, localOnly);
+      const result = await run(row.id, local && !replies.qwen, localOnly, viaRouter);
       setMessage(result.errors.join(" "));
     } catch (e) {
       setMessage(e.message);
@@ -76,6 +80,15 @@ function Comparison({ row, models, run, busy, local }) {
           : "Older entry · Alternatives use the question alone. The original may have had extra context."}
       </small>
       {replies.original && <p className="whitespace-pre-wrap">{row.answer}</p>}
+      {router && (
+        <label className="routerChoice">
+          <input type="checkbox" checked={viaRouter} disabled={busy}
+            onChange={e => setOptIn(e.target.checked)} />
+          <span><b>Use OpenRouter for this review</b>
+            <small>{!replies.gemini && router.gemini + " for Gemini · "}{router.judge} for scoring · Saved answers are reused. API charges may apply.</small>
+          </span>
+        </label>
+      )}
       {keys.map((k) => {
         const a = replies[k],
           score = scores[k];
@@ -132,7 +145,7 @@ function Comparison({ row, models, run, busy, local }) {
         </button>
       )}
       {canRun &&
-        (!local || missing.some((k) => k !== "qwen") || models.claude) && (
+        (!local || missing.some((k) => k !== "qwen") || judge) && (
           <Button disabled={busy} onClick={() => start()}>
             {waiting
               ? "Comparing…"
@@ -209,7 +222,7 @@ export function QaReview({ id, request, initial = "" }) {
       setBusy(false);
     }
   }
-  async function run(entry, useLocal, localOnly) {
+  async function run(entry, useLocal, localOnly, viaRouter) {
     setBusy(true);
     try {
       if (useLocal) {
@@ -243,6 +256,7 @@ export function QaReview({ id, request, initial = "" }) {
       const result = await request("beta", {
         id,
         action: "compare",
+        viaRouter,
         entry,
         confirmed: true,
       });
@@ -337,7 +351,7 @@ export function QaReview({ id, request, initial = "" }) {
           <>
             <p>
               Questions run on this device. Results are saved in the admin log.
-              Claude scoring is optional.
+              Cloud scoring is optional.
             </p>
             <button
               className="link"
@@ -472,12 +486,13 @@ export function QaReview({ id, request, initial = "" }) {
             </p>
           )}
           <small>
+            {page.router ? "OpenRouter available · " : "OpenRouter off · "}
             {keys
               .map((k) =>
                 local && k === "qwen"
                   ? "Qwen local"
-                  : names[k] +
-                    (page.models[k] ? " configured" : " disconnected"),
+                  : names[k] + (k === "gemini" && page.router && !page.models[k] ? " via OpenRouter" :
+                    (page.models[k] ? " configured" : " disconnected")),
               )
               .join(" · ")}
           </small>
@@ -497,6 +512,7 @@ export function QaReview({ id, request, initial = "" }) {
                   </p>
                 ) : (
                   <Comparison
+                    router={page.router}
                     row={row}
                     local={local}
                     models={
