@@ -123,6 +123,22 @@ try {
   await t.screenshot({path:"scratch/home-review.png"});
   assert.equal(await t.locator(".todayReading details").count(), 0);
   assert.ok(await t.locator(".todayBody .todayLabel + p").innerText());
+  const cosmic = t.getByRole("region",{name:"Cosmic Match"});
+  assert.equal(await cosmic.locator(".matchSigns button").count(),12);
+  assert.equal(await cosmic.locator(".matchSigns [aria-pressed=true]").count(),1);
+  const originalSize = t.viewportSize();
+  await t.setViewportSize({...originalSize,height:1120});
+  await cosmic.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  await cosmic.screenshot({path:"scratch/cosmic.png"});
+  await t.setViewportSize(originalSize);
+  await cosmic.getByRole("button",{name:"Sagittarius",exact:true}).click();
+  for (const name of ["Friends","Work","Love"]) {
+    await cosmic.getByRole("button",{name,exact:true}).click();
+    assert.match(await cosmic.locator("h3").innerText(),/Sagittarius/);
+    assert.ok(await cosmic.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  }
+  await cosmic.getByRole("button",{name:"Show today’s pick"}).click();
+  assert.match(await cosmic.locator(".matchHeading").innerText(),/Today’s pick/);
   const vibes = t.getByRole("region",{name:"Daily Vibe Check"});
   assert.equal(await vibes.locator("article").count(),6);
   assert.equal(await vibes.locator("article p").count(),6);

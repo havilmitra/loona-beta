@@ -790,3 +790,26 @@ main > .chat {
 .vibeGrid h3 {margin:0 0 6px;font-size:19px;text-wrap:balance;line-height:1.15}
 .vibeGrid p {font-size:14px;line-height:1.4;margin:0;color:#514a5e}
 @media(max-width:359px){.vibeGrid {grid-template-columns:1fr}}
+
+.cosmic article {padding:14px}
+.matchModes,.matchSigns {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.matchModes {padding:4px;background:#f5f1fa;border-radius:16px}
+.matchModes button,.matchPrompt button,.matchSigns button {display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;font-size:13px;font-weight:600;color:#594b6c}
+.matchModes button[aria-pressed=true] {background:white;border-radius:12px;color:#694999;box-shadow:0 1px 5px #4f307e1a}
+.matchPrompt {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:9px 0 5px;font-size:13px}
+.matchPrompt button {color:#684591}
+.matchSigns {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.matchSigns button {border-radius:12px;flex-direction:column;gap:3px;background:#faf8fc;font-size:12px;padding:8px 0;font-weight:500}
+.matchSigns b {font:21px/1.2 "DejaVu Sans",sans-serif;color:#8669ae}
+.matchSigns button[aria-pressed=true] {color:white;background:#6e5099}
+.matchSigns button[aria-pressed=true] b {color:inherit}
+.matchResult {margin-top:16px}
+.matchHeading {padding:14px 15px;border-radius:15px;background:linear-gradient(115deg,#f0e9fc,#fcecf1)}
+.matchHeading span {color:#6c4d88;font-size:12px;font-weight:650}
+.matchHeading h3 {margin:4px 0 0;font-size:24px;line-height:1.16}
+.matchResult p {margin:4px 0 12px;font-size:15px;line-height:1.48}
+.matchHeading + p {margin-top:12px}
+.matchIdea {background:#f7f4fc;padding:12px 14px;border-radius:14px}
+.matchIdea p {margin-bottom:0}
+.cosmic article > small {margin:12px 2px 0;line-height:1.45}
+@media(max-width:389px){.matchSigns{grid-template-columns:repeat(3,minmax(0,1fr))}}

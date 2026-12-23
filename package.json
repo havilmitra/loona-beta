@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tests/analytics.mjs && node tests/comparison.mjs && node tests/claude.mjs && node tests/claude.mjs --qwen235 && node tests/gemini.mjs && node tests/quota.mjs && node tests/timing.mjs && node tests/windows.mjs && node tests/vibes.mjs",
+    "test": "node tests/analytics.mjs && node tests/comparison.mjs && node tests/claude.mjs && node tests/claude.mjs --qwen235 && node tests/gemini.mjs && node tests/quota.mjs && node tests/timing.mjs && node tests/windows.mjs && node tests/vibes.mjs && node tests/cosmic.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "web": "tsc --noEmit && VITE_WEB=1 vite build --outDir web-dist",

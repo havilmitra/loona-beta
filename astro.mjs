@@ -408,32 +408,6 @@ export function dayInfo(p, date, exactInstant = false) {
     Jupiter: "I have room to learn.",
     Saturn: "I can grow at my own pace.",
   }[body];
-  function chemistry(other) {
-    const gap = (i, j) => Math.min(Math.abs(i - j), 12 - Math.abs(i - j));
-    const base = [
-      "Familiar ground.",
-      "Different rhythms.",
-      "Easy conversation.",
-      "A lively challenge.",
-      "A natural flow.",
-      "Curiosity helps.",
-      "Opposites attract.",
-    ][gap(chart(p).s, other)];
-    const lunarGap = gap(index(points.Moon), other);
-    return (
-      base +
-      " " +
-      [
-        "Make space for feelings.",
-        "Let plans unfold slowly.",
-        "Trade a story.",
-        "Pause before reacting.",
-        "Try a shared adventure.",
-        "Ask before assuming.",
-        "Take turns leading.",
-      ][lunarGap]
-    );
-  }
   const reflection = lead ? "Consider " + cues[lead.target] + ". " : "";
   const finish = {
     square: "Give yourself an extra minute before you respond.",
@@ -445,7 +419,6 @@ export function dayInfo(p, date, exactInstant = false) {
 
   return {
     affirmation,
-    chemistry,
     tone,
     focus: body === "Moon" ? lunar[1] : focus,
     warning: body === "Moon" ? lunar[2] : warning,

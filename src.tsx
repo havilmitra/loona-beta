@@ -1,3 +1,4 @@
+import { cosmicMatch, matchModes } from "./cosmic-match.mjs";
 import { dailyVibes } from "./daily-vibe.mjs";
 import { LocationAccess, Weather } from "./Weather";
 import { dailyTips } from "./daily-tips.mjs";
@@ -145,7 +146,7 @@ function Today({
     [selected, selectArea] = useState(0),
     activeArea = breakdown[selected],
     slots = React.useMemo(() => windows(p, d), [p, d.toDateString(), d.getTimezoneOffset()]),
-    [choice, choose] = useState(-1),
+
     [thought, set] = useState("");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const key = [
@@ -375,35 +376,58 @@ function Today({
           {m.summary} {m.strong}
         </button>
       )}
-      {p && (
-        <>
-          <h2>Cosmic match</h2>
-          <article>
-            <p>Choose a sign to see today’s chemistry.</p>
-            <div className="grid grid-cols-4 gap-2">
-              {signs.map((s, i) => (
-                <button
-                  className="z"
-                  key={s}
-                  aria-pressed={choice === i}
-                  onClick={() => choose(i)}
-                >
-                  <b>{symbols[i]}︎</b>
-                  {s}
-                </button>
-              ))}
-            </div>
-            {choice >= 0 && (
-              <h3>
-                {c.sun} + {signs[choice]}
-                <br />
-                {info.chemistry(choice)}
-              </h3>
-            )}
-          </article>
-        </>
-      )}
+      {p && <CosmicMatch targets={c.targets} moon={info.moon} date={d} />}
     </>
+  );
+}
+
+function CosmicMatch({targets, moon, date}) {
+  const [mode, changeMode] = useState("Love");
+  const [selected, select] = useState<number | null>(null);
+  const result = cosmicMatch(targets, moon, mode, selected, date);
+  if (!result) return null;
+  const {pick, other, title, basis, strength, friction, idea} = result;
+  return (
+    <section aria-labelledby="cosmicTitle" className="cosmic">
+      <h2 id="cosmicTitle">Cosmic Match</h2>
+      <article>
+        <div className="matchModes" role="group" aria-label="Connection type">
+          {matchModes.map((name,i) => {
+            const Icon = [Heart, Users, BriefcaseBusiness][i];
+            return <button key={name} aria-pressed={mode===name} onClick={()=>changeMode(name)}>
+              <Icon size={15} aria-hidden="true"/>{name}
+            </button>;
+          })}
+        </div>
+        <div className="matchPrompt">
+          <span>Choose their Sun sign</span>
+          <button onClick={()=>select(null)} aria-label="Show today’s pick">
+            <Sparkles size={14} aria-hidden="true"/> {signs[pick]} today
+          </button>
+        </div>
+        <div className="matchSigns" role="group" aria-label="Their Sun sign">
+          {signs.map((sign,i)=>(
+            <button key={sign} aria-pressed={i===other} onClick={()=>select(i)}>
+              <b aria-hidden="true">{symbols[i]}︎</b>{sign}
+            </button>
+          ))}
+        </div>
+        <div className="matchResult" aria-live="polite" aria-atomic="true">
+          <div className="matchHeading">
+            <span>{other===pick ? "Today’s pick" : mode} · {title}</span>
+            <h3>{basis} + {signs[other]}</h3>
+          </div>
+          <p>{strength}</p>
+          <strong>Watch for</strong>
+          <p>{friction}</p>
+          <div className="matchIdea">
+            <strong><Sparkles size={15} aria-hidden="true"/>Try today</strong>
+            <p>{idea}</p>
+          </div>
+        </div>
+        <small>Today’s pick uses your chart and the Moon in {moon}. Only their Sun sign is used.</small>
+      </article>
+    </section>
   );
 }
 function LongForecast({ id, unit, anchor }) {
