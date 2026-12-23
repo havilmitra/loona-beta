@@ -123,6 +123,14 @@ try {
   await t.screenshot({path:"scratch/home-review.png"});
   assert.equal(await t.locator(".todayReading details").count(), 0);
   assert.ok(await t.locator(".todayBody .todayLabel + p").innerText());
+  const slots = t.locator(".activityWindows");
+  for(const name of ["Focus","Communication","Connection","Recharge"]) {
+    assert.equal(await slots.locator('[data-window="'+name+'"]').count(),1);
+  }
+  assert.ok(await slots.locator(".windowRow").count()<=5);
+  assert.ok(await slots.locator('[aria-current="time"]').count()<=1);
+  assert.ok(await slots.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await slots.screenshot({path:"scratch/windows.png"});
   const rings=t.locator(".dailyResults button");
   assert.equal(await rings.count(),3);
   for(const i of [1,2,0]) {

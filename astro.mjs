@@ -1,3 +1,4 @@
+import { scheduleWindows } from "./activity-windows.mjs";
 import {
   SunPosition,
   EclipticGeoMoon,
@@ -489,25 +490,13 @@ export function dailyAreas(info) {
 }
 
 export function windows(p, d) {
-  const slots = [8, 10, 12, 14, 16, 18]
-    .map((hour) => {
-      const t = new Date(d);
-      t.setHours(hour + 1, 0, 0, 0);
-      const hits = contacts(p ? chart(p) : null, sky(t).points);
-      return {
-        hour,
-        value:
-          hits
-            .filter((h) => h.body === "Moon" || (!p && h.target === "Moon"))
-            .reduce((n, h) => n + h.weight, 0) +
-          score(hits, areas[3]) / 100,
-      };
-    })
-    .sort((a, b) => b.value - a.value);
-  const clock = (h) => (h % 12 || 12) + (h < 12 ? " am" : " pm");
-  return [slots[0], slots.at(-1)].map(
-    ({ hour }) => clock(hour) + " – " + clock(hour + 2),
-  );
+  const birth = p ? chart(p) : null;
+  const samples = Array.from({length:60}, (_, index) => {
+    const time = new Date(d);
+    time.setHours(8, index*15, 0, 0);
+    return contacts(birth, sky(time).points).map(hit => ({...hit,natal:!!birth}));
+  });
+  return scheduleWindows(samples);
 }
 
 function group(label, days) {

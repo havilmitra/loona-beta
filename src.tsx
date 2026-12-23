@@ -143,7 +143,7 @@ function Today({
     breakdown = dailyAreas(info),
     [selected, selectArea] = useState(0),
     activeArea = breakdown[selected],
-    [best, slow] = windows(p, d),
+    slots = React.useMemo(() => windows(p, d), [p, d.toDateString(), d.getTimezoneOffset()]),
     [choice, choose] = useState(-1),
     [thought, set] = useState("");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -324,24 +324,28 @@ function Today({
         <small>{activeArea.contact || "No close contacts today"}</small>
       </div>
       </article>
-      <div className="pair">
-        <article>
-          <strong>
-            <Sun size={16} />
-            Focus window
-          </strong>
-          <h3>{best}</h3>
-          Try a task that needs your full attention.
-        </article>
-        <article>
-          <strong>
-            <Clock size={16} />
-            Slow down
-          </strong>
-          <h3>{slow}</h3>
-          Leave a gap between plans.
-        </article>
+      <div className="between">
+        <h2>Today’s windows</h2>
+        <small>Local time</small>
       </div>
+      <article className="activityWindows">
+        {slots.map(({name,time,advice,start,end}) => {
+          const Icon = {Focus: BrainCircuit, Communication: MessageCircle,
+            Connection: Heart, Caution: Clock, Recharge: Moon}[name];
+          const now = d.getHours()*60 + d.getMinutes();
+          const current = now >= start && now < end;
+          return <div key={name} className="windowRow" data-window={name}
+            aria-current={current ? "time" : undefined}>
+            <span><Icon size={17} aria-hidden="true"/></span>
+            <div>
+              <strong>{name}{current && <small>Now</small>}</strong>
+              <b>{time}</b>
+              <p>{advice}</p>
+            </div>
+          </div>;
+        })}
+        <small>Astrology-based suggestions for planning your day.</small>
+      </article>
       <section className="banner">
         <strong>Daily affirmation</strong>
         <h3>{info.affirmation}</h3>

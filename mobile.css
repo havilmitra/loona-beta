@@ -765,3 +765,16 @@ main > .chat {
 .weatherFacts b {display:block;font-size:14px}
 .localWeather a {text-decoration:underline}
 .localWeather [role=status]:not(:empty) {font-size:13px;margin-top:8px}
+.activityWindows {padding:4px 17px 14px}
+.windowRow {display:flex;gap:12px;align-items:flex-start;padding:15px 0;border-bottom:1px solid #eee9f5}
+.windowRow > span {display:grid;place-items:center;width:34px;height:34px;border-radius:50%;flex:none;color:#72539e;background:#f0ebfa}
+.windowRow[data-window="Caution"] > span {background:#fff0dd;color:#955317}
+.windowRow[data-window="Connection"] > span {background:#ffedf3;color:#a44767}
+.windowRow[data-window="Communication"] > span {background:#e6f4f3;color:#2a7066}
+.windowRow[data-window="Recharge"] > span {background:#e9eefe;color:#475999}
+.windowRow > div {flex:1;min-width:0}
+.windowRow strong {font-size:14px;margin-bottom:2px}
+.windowRow strong small {background:#ede6fb;color:#573d83;border-radius:12px;padding:1px 8px;font-weight:650}
+.windowRow b {font-size:15px;font-variant-numeric:tabular-nums}
+.windowRow p {margin:3px 0 0;font-size:14px;line-height:1.42;color:#564f60}
+.activityWindows > small {margin-top:12px}
