@@ -325,7 +325,7 @@ function Today({
       </div>
       </article>
       <div className="between">
-        <h2>Today’s windows</h2>
+        <h2>When to Make Moves</h2>
         <small>Local time</small>
       </div>
       <article className="activityWindows">
