@@ -468,28 +468,6 @@ app.post("/api/save", (req, res) => {
 });
 installDaily(app, db);
 const plans = installPremium(app, db, !!beta);
-// Single, account-bound beta balance correction. No client-selected account or amount.
-if (beta) {
-  const until = Date.now() + 600000;
-  app.post("/api/beta-credit-once", (req,res) => {
-    const proof = req.body?.proof;
-    if (Date.now()>until || typeof proof !== "string" || digest(proof)!=="8f82dc030a924e00b5aeeaeaffe84925729ec8c8877eb1de2fc5f73ef80ad122") return res.sendStatus(403);
-    const target = db.prepare("SELECT id,email FROM accounts JOIN betaMembers ON account=id WHERE active=1")
-      .all().find(a=>digest(proof+a.email)==="148b5fe25dfad4f5aaf20374fddd7c92e6d49c225da979aef345bce9526183cd");
-    if (!target) return res.sendStatus(404);
-    db.exec("CREATE TABLE IF NOT EXISTS appliedCredits(ref TEXT PRIMARY KEY)");
-    plans.change(target.id);
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      if (db.prepare("INSERT OR IGNORE INTO appliedCredits VALUES(?)").run(digest(proof)).changes) {
-        const r=db.prepare("UPDATE balances SET remaining=10-extra WHERE account=? AND test=2 AND extra<=10").run(target.id);
-        if(r.changes!==1) throw Error();
-      }
-      db.exec("COMMIT");
-    } catch { db.exec("ROLLBACK"); return res.sendStatus(409); }
-    res.json({total:plans.change(target.id).total});
-  });
-}
 installAI(app, plans, qaLog);
 app.post(
   "/api/forecast",
