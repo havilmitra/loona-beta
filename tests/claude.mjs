@@ -48,16 +48,18 @@ global.fetch = async (url, opts) => {
   const body = JSON.parse(opts.body);
   calls.push({ url, headers: opts.headers, body });
   if (mode === "429") return new Response("", { status: 429 });
+  const more = body.messages.at(-1).content.includes("deeper reading");
+  const ending = more ? "can point to a preference for predictable hours." : "favors steady progress.";
   const delta = (d) => ({ type: "content_block_delta", delta: d });
   const raw = qwen ? ": heartbeat\n\n" + [
     {delta:{reasoning:"hidden"}},
     {delta:{content:"Taurus Sun "}},
-    {delta:{content:"favors steady progress."},finish_reason:mode==="end_turn" || mode==="broken" ? "stop" : mode},
+    {delta:{content:ending},finish_reason:mode==="end_turn" || mode==="broken" ? "stop" : mode},
   ].map(choice=>"data: "+JSON.stringify({model:expected,choices:[choice]})+"\r\n\r\n").join("") +
   (mode==="broken" ? "" : "data: [DONE]\n\n") : [
     delta({ type: "thinking_delta", thinking: "hidden" }),
     delta({ type: "text_delta", text: "Taurus Sun " }),
-    delta({ type: "text_delta", text: "favors steady progress." }),
+    delta({ type: "text_delta", text: ending }),
     { type: "message_delta", delta: { stop_reason: mode } },
     ...(mode === "broken" ? [] : [{ type: "message_stop" }]),
   ]
@@ -102,6 +104,22 @@ try {
   assert.equal(reply.at(-1).answer, "Taurus Sun favors steady progress.");
   assert.doesNotMatch(JSON.stringify(reply), /hidden/);
   assert.equal(plans.change("a").total, 4);
+  const detail = async (id,question="Should I take the promotion?") => (await local(
+    "http://127.0.0.1:"+server.address().port+"/api/detail",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({id,question,answer:reply.at(-1).answer})
+    })).json();
+  assert.equal((await detail("b")).detail,null);
+  assert.equal((await detail("a","Unrelated")).detail,null);
+  assert.equal(calls.length,1);
+  const deeper = await detail("a");
+  assert.match(deeper.detail,/predictable hours/);
+  assert.deepEqual(await detail("a"),deeper);
+  assert.equal(calls.length,2);
+  assert.equal(plans.change("a").total,4);
+  assert.match(JSON.stringify(calls[1].body),/The user tapped More/);
+  assert.match(JSON.stringify(calls[1].body),/Gen Z/);
+  assert.equal(calls[1].body.messages.at(-2).content,reply.at(-1).answer);
   assert.deepEqual(
     calls[0].body.messages.map((m) => m.role),
     [...(qwen ? ["system"] : []), "user", "assistant", "user"],
@@ -126,7 +144,7 @@ try {
     assert.ok((await ask()).at(-1).error);
     assert.equal(plans.change("a").total, 4);
   }
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 9);
   for (const { url, headers, body } of calls) {
     if (qwen) {
       assert.equal(url,"https://openrouter.ai/api/v1/chat/completions");

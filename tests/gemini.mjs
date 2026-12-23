@@ -139,7 +139,7 @@ try {
   assert.equal(plans.change("a").total, 8);
   const businessQuestion = "how will my business do next year";
   await ask("a", "chat", [{role:"user",content:businessQuestion}]);
-  const forecast = sent.at(-1).contents.at(-1).parts[0].text;
+  const forecast = sent.at(-1).systemInstruction.parts[0].text;
   assert.match(forecast,/customer demand/);
   assert.ok(forecast.includes("Calendar year "+(new Date().getFullYear()+1)));
   assert.match(forecast,/transiting (Jupiter|Saturn|Mars)/);

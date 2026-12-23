@@ -10,6 +10,11 @@ const day = 86400000;
 const cache = new Map();
 const themes = [
   [
+    /\b(holidays?|vacations?|trips?|travel(?:ling|ing|s)?|getaways?|abroad|journeys?|flights?)\b/i,
+    "travel",
+    ["Jupiter", "Mercury", "Moon", "Uranus"],
+  ],
+  [
     /\b(business|clients?|startup|company|sales|revenue|customers?|launch|entrepreneur\w*|venture|profit\w*)\b/i,
     "business",
     ["Saturn", "Jupiter", "Mercury", "Venus", "Sun"],
@@ -62,13 +67,15 @@ export function timing(natal, question, previous = "", today = new Date()) {
   const follow = continuesReading(question);
   const find = (q) => themes.find(([re]) => re.test(q));
   const sameTopic = !find(question) || find(previous) === find(question);
-  const year =
-    period(question, today) ??
-    (follow &&
-    sameTopic &&
-    !/\b(today|week|month ahead|next month|tomorrow)\b/i.test(question)
-      ? period(previous, today)
-      : undefined);
+  const source = follow && sameTopic &&
+    !/\b(today|week|month ahead|(?:this|next|last) month|tomorrow|yesterday|20\d\d|year)\b/i.test(question)
+      ? previous : question;
+  const relative = source.match(/\b(this|next) month\b/i);
+  const first = relative && Date.UTC(today.getUTCFullYear(),
+    today.getUTCMonth() + Number(relative[1].toLowerCase() === "next"), 1);
+  const year = relative ? new Date(first).getUTCFullYear() : period(source, today);
+  const calendarMonth = relative ? month(first) : null;
+  const end = relative ? Date.UTC(year, new Date(first).getUTCMonth()+1, 1) : Infinity;
   if (!year) return null;
   const theme = find(question) || (follow && sameTopic && find(previous));
   const focus = chartFocus(
@@ -93,7 +100,8 @@ export function timing(natal, question, previous = "", today = new Date()) {
     for (const target of targets) {
       let peak;
       for (const row of samples(year)) {
-        if (row.t < start) continue;
+        if (row.t >= end) break;
+        if (row.t < Math.max(start, first ?? 0)) continue;
         const { orb, label } = aspect(row[moving], natal.targets[target]);
         if (orb > 2) {
           peak = undefined;
@@ -157,6 +165,7 @@ export function timing(natal, question, previous = "", today = new Date()) {
     });
   return {
     year,
+    calendarMonth,
     topic: theme?.[1] || "personal",
     hits,
     estimated: !!natal.notes.length,
@@ -181,11 +190,12 @@ export function timingPrompt(plan) {
       ")",
   );
   return (
-    "Calendar year " +
+    (plan.calendarMonth ? "Calendar month " + plan.calendarMonth + " " : "Calendar year ") +
     plan.year +
     ". Calculated transit samples for the requested period, from today onward: " +
     (rows.join("; ") || "no close contacts found. Give no specific timing.") +
     ". Use only these months and aspects for timing. They are separate samples. Never join them into a date range or imply an aspect lasts between them. Give the takeaway first, then connect one or two contrasting windows to the question. Name the year. Treat these as symbolic themes, never promises. Avoid exact dates. " +
+    (plan.topic === "travel" ? "Focus on travel. Never predict a booking, likelihood, duration, destination, companion or invitation. Explain what the strongest supplied transit could mean for planning a holiday. Use only the requested period. Skip invented examples. " : "") +
     (plan.estimated ? "Birth time uncertain. Timing is approximate. " : "") +
     (plan.topic === "business"
       ? "Address the actual business decision. Translate growth or pressure into concrete tests of customer demand, repeat sales or delivery capacity. Don't assume an industry, staff or revenue. "
@@ -243,6 +253,10 @@ const businessLens = {
   ],
 };
 const actions = {
+  travel: [
+    "If you have a destination in mind, compare the dates you can take off with the routes available.",
+    "Before booking, check which dates you can change without losing the fare.",
+  ],
   relationships: [
     "Make a specific plan together and see whether interest turns into follow-through.",
     "If your timelines differ, ask what each of you is actually ready to commit to.",
@@ -265,21 +279,31 @@ const movers = {
   Saturn: "limits and long-term commitments",
   Mars: "initiative",
 };
+const travelFocus = {
+  Moon: ["rest", "Would you come home rested if you kept the itinerary you have in mind?"],
+  Mercury: ["connections", "Leave enough time between connections for a delay."],
+  Jupiter: ["exploration", "Pick the experience you most want from the trip before deciding how far to go."],
+  Uranus: ["flexibility", "If a change of scenery is the draw, leaving a day unplanned might be part of the appeal."],
+};
 export function timingReading(plan) {
   const parts = [
     "## " +
-      (plan.topic === "business" ? "Your business in " : "A closer look at ") +
+      (plan.topic === "travel" ? "Travel in " : plan.topic === "business" ? "Your business in " : "A closer look at ") +
+      (plan.calendarMonth ? plan.calendarMonth + " " : "") +
       plan.year,
   ];
   if (!plan.hits.length)
     parts.push(
+      plan.calendarMonth ? "None of the transits checked comes within 2° of a major aspect to the selected placements this month. There’s no particular date to highlight." :
       "The remaining dates don’t show a close match among the transits checked. There’s no clear month to single out from this calculation.",
     );
   const used = new Set();
   for (const h of plan.hits) {
     const pressure = h.tone === "pressure";
     const entry = plan.topic === "business" ? business[h.target] : null;
+    const travel = plan.topic === "travel" && travelFocus[h.target];
     const area =
+      travel?.[0] ||
       entry?.[0] ||
       {
         Venus: "shared values",
@@ -291,7 +315,7 @@ export function timingReading(plan) {
         Mercury: "communication",
       }[h.target] ||
       "priorities";
-    const action = entry
+    const action = travel ? (pressure ? actions.travel[1] : travel[1]) : entry
       ? entry[pressure ? 2 : 1]
       : actions[plan.topic][pressure ? 1 : 0];
     const advice = used.has(action) ? "" : " " + action;
@@ -303,9 +327,9 @@ export function timingReading(plan) {
         : "puts extra emphasis on " + area;
     parts.push(
       "### " +
-        h.month +
+        h.month + (plan.calendarMonth ? " " + new Date(h.t).getUTCDate() : "") +
         " · " +
-        (area === "expansion" && pressure
+        (travel && pressure ? "Scheduling constraints" : area === "expansion" && pressure
           ? "Limits on expansion"
           : area.charAt(0).toUpperCase() + area.slice(1)),
       "**Transiting " +
@@ -317,6 +341,9 @@ export function timingReading(plan) {
         " in " +
         h.placement +
         "**",
+      travel ? (pressure
+        ? "The tension here is between " + movers[h.moving] + " and the pull of " + area + "."
+        : "For travel, " + h.moving + " brings a theme of " + movers[h.moving] + " to " + area + ".") + advice :
       entry && advice
         ? businessLens[h.target][pressure ? 1 : 0] + advice
         : (h.target === h.moving
@@ -334,7 +361,7 @@ export function timingReading(plan) {
       "Compare repeat orders, time per order and late deliveries across these periods. If sales rise but delivery slips, that’s a reason to review capacity before expanding.",
     );
   parts.push(
-    "Timing is approximate. Loona checks Jupiter, Saturn and Mars daily at noon UTC and highlights contacts within 2° of a major aspect." +
+    (plan.calendarMonth ? "Dates mark the closest daily samples within this month. " : "") + "Timing is approximate. Loona checks Jupiter, Saturn and Mars daily at noon UTC and highlights contacts within 2° of a major aspect." +
       (plan.estimated
         ? " Birth time is uncertain, so Moon and Rising contacts are excluded."
         : ""),
@@ -363,6 +390,25 @@ export function checkedTiming(text, plan) {
       return false;
     return !plan.hits.some((h) => h.month.startsWith(m[0].slice(0, 3)));
   });
+  if (plan.topic === "travel" && plan.calendarMonth) {
+    const period = plan.calendarMonth + " " + plan.year;
+    const h = plan.hits[0];
+    if (!h) return "For **" + period + "**, the transits I checked don’t point to a particular travel window. That leaves the timing open if you’re considering a holiday.";
+    const prediction = /\b(likely|unlikely|probably|definitely|certainly|chances?|odds|guaranteed|will (?:go|take|travel|book|fly)|you['’]ll|short trip|long trip|weekend|last.minute|invitation|invite)\b/i;
+    if (invalid || prediction.test(text) || !text.includes(period) ||
+        !plan.hits.some(x => text.includes(x.moving) && text.includes(x.target) && text.includes(x.label))) {
+      const opening = plan.hits.find(x => x.tone === "opening");
+      const pressure = plan.hits.find(x => x.tone === "pressure");
+      const contact = x => x.moving + " " + x.label + " your natal " + x.target + " in " + x.placement;
+      if (opening && pressure)
+        return "**" + period + "** looks mixed for a holiday. " + contact(pressure) +
+          " points to commitments that could limit your options, while " + contact(opening) +
+          " favors exploring alternatives. If your dates are flexible, compare them before committing to a fare.";
+      return "**" + period + "** " + (pressure ? "calls for some flexibility" : "could be a good time to explore travel plans") +
+        ". " + contact(h) + " highlights " + travelFocus[h.target][0] + ". " +
+        (pressure ? actions.travel[1] : travelFocus[h.target][1]);
+    }
+  }
   if (!invalid) return text;
   if (!plan.hits.length) return timingReading(plan);
   return plan.hits

@@ -5,6 +5,7 @@ import {
   readingQuestion,
   contextFor,
   chatStyle,
+  deeperStyle,
   splitSummary,
 } from "./conversation.mjs";
 import {
@@ -91,6 +92,54 @@ function schedule(task) {
   return work;
 }
 export function installAI(app, plans, qaLog) {
+  // More can only expand an existing, account-owned exchange. Never accept
+  // client-supplied prompts, placements or conversation history for inference.
+  const expanding = new Set();
+  app.post("/api/detail", (req,res,next) => req.account ? next() : res.sendStatus(401),
+    rateLimit({windowMs:60000, limit:20, keyGenerator:req=>req.account.id}),
+    async (req,res) => {
+      const account = req.account.id;
+      const {question,answer} = req.body || {};
+      if (typeof question !== "string" || typeof answer !== "string") return res.sendStatus(400);
+      const row = qaLog?.forDetail(account,question.trim().slice(0,1000),answer);
+      if (!row) return res.json({detail:null});
+      if (row.detail) return res.json({detail:row.detail});
+      const saved = JSON.parse(row.snapshot || "null");
+      if (!hosted || row.model !== model || !saved?.rules || !saved.prompt ||
+          !Array.isArray(saved.history)) return res.json({detail:null});
+      if (expanding.has(account) || pending >= 8) return res.sendStatus(429);
+      expanding.add(account);
+      const cancel = new AbortController();
+      res.on("close",()=>cancel.abort());
+      try {
+        const session = sessionFor(saved.rules + "\n" + deeperStyle, [
+          ...saved.history, {type:"user",text:saved.prompt}, {type:"model",response:[answer]},
+        ]);
+        const result = await schedule(()=>session.promptWithMeta("Give me the deeper reading for my last question.",{
+          kind:"More",maxTokens:1600,temperature:0.5,signal:cancel.signal,
+        }));
+        let detail = result.responseText.trim();
+        const {body,summary} = splitSummary(detail);
+        if (summary && body.split(/\s+/).length < 180) detail = body;
+        if (!summary && detail.split(/\s+/).length >= 180 &&
+            !detail.startsWith("OUT_OF_SCOPE") && !cancel.signal.aborted) {
+          try {
+            const recap = await session.promptWithMeta(
+              "Give only one short sentence summarizing the preceding analysis. Preserve uncertainty and add no new claims or heading.",
+              {kind:"Summary",maxTokens:140,temperature:0.2,signal:cancel.signal});
+            const line = recap.responseText.trim().replace(/^TL;DR:\s*/i,"").replace(/\s+/g," ");
+            if (line && line.length < 480 && detail.length + line.length < 11980)
+              detail += "\n\nTL;DR: " + line;
+          } catch { /* Keep the complete reading even if the recap fails. */ }
+        }
+        if (cancel.signal.aborted || !detail || detail === answer || detail.length > 12000 ||
+            detail.startsWith("OUT_OF_SCOPE") || !qaLog.storeDetail(account,row.id,detail))
+          return res.json({detail:null});
+        res.json({detail});
+      } catch {
+        if (!res.destroyed) res.json({detail:null});
+      } finally { expanding.delete(account); }
+    });
   app.get("/api/ai/status", (req, res) =>
     res.json({
       available: !!req.account && (hosted || (existsSync(path) && !failed)),
@@ -232,10 +281,10 @@ export function installAI(app, plans, qaLog) {
       if (futureReading) {
         prompt =
           JSON.stringify(prompt) +
-          "\nStart with a direct interpretation of the question in the requested time frame. No opening disclaimer, yes/no guarantee or scripted conclusion. Use a verified placement to explain why, then a specific real-life example. " +
+          "\nStart with a direct interpretation of the question in the requested time frame. No opening disclaimer, yes/no guarantee or scripted conclusion. Explain why with a verified placement or calculated transit. Never invent scenarios to fill space. " +
           (annual
-            ? timingPrompt(annual)
-            : "No future transits are supplied. Do not invent timing. ") +
+            ? (annual.calendarMonth ? "Calendar month " + annual.calendarMonth : "Calendar year") + " " + annual.year + ". Use only the calculated contacts in the system context. "
+            : "No future transits are supplied. Do not invent timing or infer an event from a natal placement. ") +
           (concise
             ? "Keep it conversational and under 90 words unless the user specifies a different format."
             : "Give the reasoning and the practical implications without repeating yourself.");
@@ -246,8 +295,8 @@ export function installAI(app, plans, qaLog) {
         date +
         ". " +
         (annual
-          ? "Use the supplied calendar-year timing. "
-          : sky() +
+          ? timingPrompt(annual)
+          : kind === "chat" && futureReading ? "No future timing data is available for this question" : sky() +
             " At the user’s local noon the main influence is " +
             info.lead +
             ". Focus on " +
@@ -256,7 +305,7 @@ export function installAI(app, plans, qaLog) {
         " The person asking has natal placements: " +
         placement +
         ". " +
-        grounding +
+        (annual && annual.hits.length ? "Use these verified transits as the primary evidence. " : grounding) +
         (kind === "chat"
           ? qualityRule +
             "\n" +
@@ -405,6 +454,7 @@ export function installAI(app, plans, qaLog) {
                 .split(/(?<=[.!?])\s/)[0];
             if (
               answer &&
+              kind !== "chat" &&
               focus &&
               !Object.entries(natal.targets).some(([body, lon]) => {
                 const sign = signs[Math.floor(lon / 30)];

@@ -259,7 +259,7 @@ export function expandReading(person, history, answer, now = new Date()) {
           focus +
           " and " +
           hit.n +
-          " form a **" +
+          (label === "opposition" ? " form an **" : " form a **") +
           label +
           "**, " +
           hit.orb.toFixed(1) +

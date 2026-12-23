@@ -20,7 +20,7 @@ export function createQaLog(db) {
     CREATE TRIGGER IF NOT EXISTS clearQaLog AFTER UPDATE OF chat ON accounts
       WHEN NEW.chat='[]' BEGIN DELETE FROM qaLog WHERE account=NEW.id; END;
   `);
-  for (const column of ["snapshot", "review", "status"]) {
+  for (const column of ["snapshot", "review", "status", "detail"]) {
     if (
       !db
         .prepare("PRAGMA table_info(qaLog)")
@@ -72,6 +72,15 @@ export function createQaLog(db) {
         Math.max(0, now - started),
         JSON.stringify(snapshot),
       );
+    },
+    forDetail(account, question, answer) {
+      return db.prepare(`SELECT id,model,snapshot,detail FROM qaLog
+        WHERE account=? AND question=? AND answer=? AND status='answered'
+        AND created>? ORDER BY id DESC LIMIT 1`).get(account,question,answer,Date.now()-lifetime);
+    },
+    storeDetail(account, id, detail) {
+      return db.prepare("UPDATE qaLog SET detail=? WHERE account=? AND id=? AND created>? AND detail IS NULL")
+        .run(detail, account, id, Date.now()-lifetime).changes === 1;
     },
     entry(id) {
       return db

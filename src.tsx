@@ -875,7 +875,9 @@ function CosmicStatus() {
   );
 }
 
-function ChatAnswer({ person, messages, index }) {
+function ChatAnswer({ person, messages, index, remote }) {
+  const [detail, setDetail] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [expanded, toggle] = useState(false);
   const id = React.useId();
   const answer = messages[index].content;
@@ -883,8 +885,8 @@ function ChatAnswer({ person, messages, index }) {
     /\b(?:next year|this year|rest of the year|20\d\d)\b/i.test(messages[index - 1]?.content ?? "");
   const reading = React.useMemo(
     () =>
-      expanded ? expandReading(person, messages.slice(0, index), answer) : null,
-    [expanded, person, messages, index, answer],
+      expanded && !loading ? detail || expandReading(person, messages.slice(0, index), answer) : null,
+    [expanded, person, messages, index, answer, detail, loading],
   );
   return (
     <>
@@ -900,6 +902,13 @@ function ChatAnswer({ person, messages, index }) {
               requestAnimationFrame(() =>
                 button.scrollIntoView({ block: "start", behavior: "instant" }),
               );
+            if (!expanded && remote && !loading && !detail) {
+              setLoading(true);
+              request("detail", { question: messages[index - 1]?.content, answer })
+                .then(data => setDetail(data.detail || ""))
+                .catch(() => setDetail(""))
+                .finally(() => setLoading(false));
+            }
             toggle(!expanded);
           }}
         >
@@ -914,6 +923,8 @@ function ChatAnswer({ person, messages, index }) {
       )}
       {expandable && (
         <div id={id} hidden={!expanded} className="expandedReading">
+          {loading && <p role="status">Taking a closer look at your chart…</p>}
+          {reading && detail === "" && <small>Chart notes · Full AI analysis unavailable</small>}
           {reading && <Reply text={reading} />}
         </div>
       )}
@@ -1081,7 +1092,7 @@ function Chat({
       )}
 
       {web && !guest && beta && (
-        <small className="block mt-2">Beta admins can review and export questions and answers for 90 days. For comparison, Anthropic, Google, OpenAI, OpenRouter and a local Qwen model may process questions, chart context and recent chat. Clear chat to remove saved log entries. Avoid sensitive details.</small>
+        <small className="block mt-2">More expands a saved answer with the same AI and uses no extra question. Beta admins can review and export questions and answers for 90 days. For comparison, Anthropic, Google, OpenAI, OpenRouter and a local Qwen model may process questions, chart context and recent chat. Clear chat to remove saved log entries. Avoid sensitive details.</small>
       )}
       {web && !guest && messages.length > 0 && (
         <button
@@ -1131,7 +1142,8 @@ function Chat({
         >
           {m.role === "assistant" ? (
             <ChatAnswer
-              key={m.content}
+              key={JSON.stringify([messages[i - 1]?.content,m.content])}
+              remote={web && beta && !guest}
               person={p}
               messages={messages}
               index={i}

@@ -33,7 +33,28 @@ for (const h of plan.hits) {
   assert.ok(detail.includes(h.month) && timingPrompt(plan).includes(h.month));
 }
 assert.deepEqual(timing(natal, "Which month?", ask, today), plan);
-assert.equal(timing(natal, "What about next month?", ask, today), null);
+const followMonth = timing(natal, "What about next month?", ask, today);
+assert.equal(followMonth.calendarMonth, "January");
+assert.equal(followMonth.topic, "business");
+const holiday = "Will i go on a holiday next month";
+const trip = timing(natal, holiday, "", today);
+assert.equal(trip.topic, "travel");
+assert.equal(trip.year, 2027);
+assert.match(timingPrompt(trip), /Calendar month January 2027/);
+assert.ok(trip.hits.length);
+for (const h of trip.hits) {
+  assert.equal(new Date(h.t).toISOString().slice(0,7),"2027-01");
+  assert.ok(aspect(position(h.moving, new Date(h.t)), natal.targets[h.target]).orb <= 2);
+}
+const tripMore = expandReading(p,[{role:"user", content:holiday, askedOn:"Thu Dec 31 2026"}],"",new Date("2027-01-02"));
+assert.match(tripMore, /Travel in January 2027/);
+assert.doesNotMatch(tripMore, /Your birth chart|February|What to look for/);
+const risky = "You’ll likely take a short trip, not a long one.";
+assert.doesNotMatch(checkedTiming(risky,trip), /likely|short trip/);
+assert.match(checkedTiming(risky,{...trip,hits:[]}), /don’t point/);
+assert.equal(timing(natal,"vacation this month","",today).calendarMonth,"December");
+assert.equal(timing(natal,holiday,"",new Date("2028-01-15")).calendarMonth,"February");
+assert.deepEqual(timing(natal,"why?",holiday,today),trip);
 const unknown = timing(
   chart({ ...p, time: "" }),
   "will i marry next year",
