@@ -20,6 +20,7 @@ export const models = {
       : null,
 };
 export function original(model) {
+  if (model.includes("qwen3-235b")) return "original";
   return (
     Object.keys(models).find((k) => model.toLowerCase().includes(k)) ||
     "original"

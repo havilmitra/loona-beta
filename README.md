@@ -1,18 +1,18 @@
 # Loona on Railway
 
-This package uses Node 24, Express, SQLite and Claude Sonnet. It starts a fresh beta. It contains no private preview accounts, keys, local model weights or chat history.
+This package uses Node 24, Express, SQLite and Qwen3-235B via OpenRouter. It starts a fresh beta. It contains no private preview accounts, keys, local model weights or chat history.
 
 ## 1. Set up accounts
 
-Sign in to [Railway](https://railway.com/) and the [Anthropic Console](https://platform.claude.com/settings/keys). Create a dedicated API key with billing enabled. Set a workspace spending limit and review privacy terms before inviting testers. Never commit credentials.
+Sign in to [Railway](https://railway.com/) and the [OpenRouter dashboard](https://openrouter.ai/settings/keys). Create a dedicated API key with billing enabled. Set a workspace spending limit and review privacy terms before inviting testers. Never commit credentials.
 
 ## 2. Create the service
 
 1. Unzip Loona-Railway.zip into a new folder. Upload its contents to the root of a new private GitHub repository. Check that Dockerfile, package.json, railway.json and public/ are at the repository root. Keep credentials out of Git.
 2. Create an empty Railway project and an empty service named loona. Choose a US region near testers. Attach a persistent volume at **/data** before the first successful deployment. Keep one replica and disable sleep for scheduled reminders.
-3. Add **ANTHROPIC_API_KEY** as a server secret and set **LOONA_AI=claude** in Railway Variables. Keep the existing /data volume. The Docker default auto selects Sonnet whenever the key is present, preserving existing Gemini deployments until migration. Explicit claude mode requires the key. All tiers use the same provider. Failed Claude requests never retry on another provider.
+3. Add **OPENROUTER_API_KEY** as a server secret. Keep the existing /data volume. Docker sets LOONA_LIVE_AI=qwen235, which takes priority over legacy LOONA_AI. All tiers use Qwen3-235B with zero retention required and no cross-model retries. For manual rollback set LOONA_LIVE_AI=claude with ANTHROPIC_API_KEY and redeploy.
 4. Connect the repository in the service’s source settings and deploy. Use the included Dockerfile. If starting directly from GitHub, the app will refuse to start until the key and volume are configured. Redeploy after adding them.
-5. Open /api/access on the generated HTTPS domain. Expect provider claude and model claude-sonnet-5-6. This verifies configuration only. Test a fictional profile and check the model in the admin Q&A log before removing the old Gemini key.
+5. Open /api/access and check for provider openrouter and model qwen/qwen3-235b-a22b-2507. Railway sends one short synthetic test on startup if no successful generation for that model is recorded. This uses a small amount of API credit. A verified liveCheck means a generation succeeded previously or during startup.
 
 ## 3. Create the first admin
 
@@ -73,4 +73,4 @@ Topics are estimated locally using the first matching English keyword category. 
 
 Set `OPENROUTER_API_KEY` in the Railway service variables and redeploy. Signing into OpenRouter with GitHub alone does not provision the key. The server checks authentication once on beta startup using GET /api/v1/key. The comparisonGateway field on /api/access reports startup status only. Authentication does not verify credits or model availability.
 
-In Admin → Question log, expand an answered question, select **Use OpenRouter for this review** and confirm. Missing Gemini answers use google/gemini-3.8-flash. OpenAI GPT-4.1 mini scores shuffled answers via OpenRouter. Both routes require zero data retention and deny data collection. Disable prompt logging in OpenRouter and review data permissions before use. Existing answers are reused. Successful rescoring replaces previous scores. No automatic fallback to another judge. Direct Claude and Qwen settings stay unchanged. Local-only Qwen and live replies never use OpenRouter.
+In Admin → Question log, expand an answered question, select **Use OpenRouter for this review** and confirm. Missing Gemini answers use google/gemini-3.8-flash. OpenAI GPT-4.1 mini scores shuffled answers via OpenRouter. Both routes require zero data retention and deny data collection. Disable prompt logging in OpenRouter and review data permissions before use. Existing answers are reused. Successful rescoring replaces previous scores. No automatic fallback to another judge. Direct Claude and Qwen settings stay unchanged. Local-only Qwen runs in the admin browser. The review checkbox has no effect on live Qwen3-235B routing.

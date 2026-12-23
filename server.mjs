@@ -1,7 +1,7 @@
 import {checkRouter, routerState} from "./openrouter.mjs";
 import {installMetrics} from "./analytics.mjs";
 import { createQaLog } from "./qa-log.mjs";
-import { provider, model } from "./provider.mjs";
+import { provider, model, sessionFor } from "./provider.mjs";
 import { betaAccess, inviteError } from "./beta.mjs";
 import { match, outlook } from "./astro.mjs";
 import { DateTime, IANAZone } from "luxon";
@@ -118,8 +118,9 @@ if(beta){
  })
 }
 beta?.install(app, qaLog);
+let liveCheck;
 app.get("/api/access", (_req, res) =>
-  res.json({ comparisonGateway: routerState, beta: !!beta, email: !!enabled, provider, model, gemini: provider === "gemini" }),
+  res.json({ liveCheck, comparisonGateway: routerState, beta: !!beta, email: !!enabled, provider, model, gemini: provider === "gemini" }),
 );
 function state(a) {
   return a
@@ -554,3 +555,19 @@ app.listen(Number(process.env.PORT || 3000), localProxy ? "127.0.0.1" : "0.0.0.0
 );
 
 if (beta) void checkRouter();
+
+// Verify the first Railway migration with synthetic input only. A successful
+// generation in the persistent metrics table prevents further startup calls.
+if (beta && provider === "openrouter" && process.env.RAILWAY_PROJECT_ID) {
+  if (db.prepare("SELECT 1 FROM aiCalls WHERE model=? AND ok=1 LIMIT 1").get(model)) {
+    liveCheck = "verified";
+  } else {
+    liveCheck = "checking";
+    sessionFor("Reply in one short sentence.", []).promptWithMeta(
+      "What is the Sun in astrology?",
+      {kind:"Deployment check", maxTokens:80, temperature:0, signal:AbortSignal.timeout(30000)}
+    ).then(() => { liveCheck = "verified"; }, e => {
+      liveCheck = /^OpenRouter HTTP [0-9]{3}$/.test(e.message) ? e.message : "failed";
+    });
+  }
+}

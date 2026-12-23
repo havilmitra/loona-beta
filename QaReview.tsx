@@ -13,7 +13,7 @@ const names = { claude: "Claude", qwen: "Qwen", gemini: "Gemini" };
 const keys = Object.keys(names);
 function answers(row) {
   const source =
-    keys.find((k) => row.model.toLowerCase().includes(k)) || "original";
+    row.model.includes("qwen3-235b") ? "original" : keys.find((k) => row.model.toLowerCase().includes(k)) || "original";
   return (
     row.review?.answers || {
       [source]: { answer: row.answer, original: true, model: row.model },
@@ -79,7 +79,11 @@ function Comparison({ row, models: direct, run, busy, local, router }) {
           ? "Saved chart prompt and chat context"
           : "Older entry · Alternatives use the question alone. The original may have had extra context."}
       </small>
-      {replies.original && <p className="whitespace-pre-wrap">{row.answer}</p>}
+      {replies.original && <div className="compareCard">
+        <b>{row.model} · Delivered</b>
+        {scores.original && <p><strong>{scores.original.total}/100</strong> {scores.original.reason}</p>}
+        <p className="whitespace-pre-wrap">{row.answer}</p>
+      </div>}
       {router && (
         <label className="routerChoice">
           <input type="checkbox" checked={viaRouter} disabled={busy}
@@ -288,7 +292,7 @@ export function QaReview({ id, request, initial = "" }) {
         "topic",
       ];
       const lines = [
-        "\uFEFFID,Logged (UTC),User code,Question,Answer,Model,Response time (ms),Status,Topic,Context,Judge,Claude model,Claude answer,Claude relevance,Claude reason,Qwen model,Qwen answer,Qwen relevance,Qwen reason,Gemini model,Gemini answer,Gemini relevance,Gemini reason\r\n",
+        "\uFEFFID,Logged (UTC),User code,Question,Answer,Model,Response time (ms),Status,Topic,Context,Judge,Delivered relevance,Delivered reason,Claude model,Claude answer,Claude relevance,Claude reason,Qwen model,Qwen answer,Qwen relevance,Qwen reason,Gemini model,Gemini answer,Gemini relevance,Gemini reason\r\n",
       ];
       let cursor = null;
       do {
@@ -299,6 +303,8 @@ export function QaReview({ id, request, initial = "" }) {
               ...fields.map((f) => row[f]),
               row.hasContext ? "saved" : "question only",
               row.review?.judge || "",
+              row.review?.scores?.[Object.keys(answers(row)).find(k => answers(row)[k].original)]?.total ?? "",
+              row.review?.scores?.[Object.keys(answers(row)).find(k => answers(row)[k].original)]?.reason ?? "",
               ...keys.flatMap((k) => {
                 const a = answers(row)[k],
                   score = row.review?.scores?.[k];
@@ -525,6 +531,7 @@ export function QaReview({ id, request, initial = "" }) {
               </details>
               {row.review && (
                 <div className="scoreStrip">
+                  {row.review.scores.original && <span>Delivered {row.review.scores.original.total}</span>}
                   {keys.map((k) => (
                     <span key={k}>
                       {names[k]} {row.review.scores[k]?.total ?? "—"}

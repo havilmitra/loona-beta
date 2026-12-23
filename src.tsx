@@ -2351,7 +2351,8 @@ async function request(path: string, body?: any) {
   return payload;
 }
 function aiName(provider: string) {
-  return provider === "claude" ? "Anthropic (Claude Sonnet)" :
+  return provider === "openrouter" ? "Qwen3-235B via OpenRouter and its inference providers" :
+    provider === "claude" ? "Anthropic (Claude Sonnet)" :
     provider === "gemini" ? "Google Gemini" :
     provider === "local" ? "Loona’s local model" : "The configured AI provider";
 }

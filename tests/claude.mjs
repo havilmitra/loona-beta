@@ -5,7 +5,11 @@ import { DatabaseSync } from "node:sqlite";
 import { once } from "node:events";
 import { createPlans } from "../premium.mjs";
 process.env.ANTHROPIC_API_KEY = "test-sonnet";
-process.env.LOONA_AI = "auto";
+const qwen = process.argv.includes("--qwen235");
+process.env.LOONA_AI = "claude";
+process.env.LOONA_LIVE_AI = qwen ? "qwen235" : "auto";
+process.env.OPENROUTER_API_KEY = "test-router";
+const expected = qwen ? "qwen/qwen3-235b-a22b-2507" : "claude-sonnet-5-6";
 process.env.GEMINI_API_KEY = "fake-test-key";
 delete process.env.RAILWAY_PROJECT_ID;
 const { installAI } = await import("../live.mjs");
@@ -45,7 +49,12 @@ global.fetch = async (url, opts) => {
   calls.push({ url, headers: opts.headers, body });
   if (mode === "429") return new Response("", { status: 429 });
   const delta = (d) => ({ type: "content_block_delta", delta: d });
-  const raw = [
+  const raw = qwen ? ": heartbeat\n\n" + [
+    {delta:{reasoning:"hidden"}},
+    {delta:{content:"Taurus Sun "}},
+    {delta:{content:"favors steady progress."},finish_reason:mode==="end_turn" || mode==="broken" ? "stop" : mode},
+  ].map(choice=>"data: "+JSON.stringify({model:expected,choices:[choice]})+"\r\n\r\n").join("") +
+  (mode==="broken" ? "" : "data: [DONE]\n\n") : [
     delta({ type: "thinking_delta", thinking: "hidden" }),
     delta({ type: "text_delta", text: "Taurus Sun " }),
     delta({ type: "text_delta", text: "favors steady progress." }),
@@ -95,9 +104,10 @@ try {
   assert.equal(plans.change("a").total, 4);
   assert.deepEqual(
     calls[0].body.messages.map((m) => m.role),
-    ["user", "assistant", "user"],
+    [...(qwen ? ["system"] : []), "user", "assistant", "user"],
   );
-  assert.match(calls[0].body.system, /Taurus/);
+  assert.match(qwen ? calls[0].body.messages[0].content : calls[0].body.system, /Taurus/);
+  if (!qwen)
   assert.equal(calls[0].body.output_config.effort, "high");
   plans.change("b", "upgrade", crypto.randomUUID());
   assert.ok((await ask("b")).at(-1).answer);
@@ -118,9 +128,16 @@ try {
   }
   assert.equal(calls.length, 8);
   for (const { url, headers, body } of calls) {
+    if (qwen) {
+      assert.equal(url,"https://openrouter.ai/api/v1/chat/completions");
+      assert.equal(headers.Authorization,"Bearer test-router");
+      assert.deepEqual(body.provider,{data_collection:"deny",zdr:true});
+      assert.equal(body.stream,true);
+    } else {
     assert.equal(url, "https://api.anthropic.com/v1/messages");
     assert.equal(headers["x-api-key"], "test-sonnet");
-    assert.equal(body.model, "claude-sonnet-5-6");
+    }
+    assert.equal(body.model, expected);
     assert.doesNotMatch(
       JSON.stringify(body),
       /SecretName|London|1990-05-03|test-sonnet/,
@@ -128,9 +145,9 @@ try {
   }
   assert.equal(log.page({}).total, 6);
   assert.equal(log.page({}).rows.filter(r=>r.status==="failed").length,4);
-  assert.ok(log.page({}).rows.every((r) => r.model === "claude-sonnet-5-6"));
+  assert.ok(log.page({}).rows.every((r) => r.model === expected));
   console.log(
-    "Sonnet simulated Free and Pro, context, privacy, model logging and refunds passed",
+    expected + " simulated Free and Pro, context, privacy, model logging and refunds passed",
   );
 } finally {
   global.fetch = local;
