@@ -118,3 +118,22 @@ assert.match(
   }),
   /Limits on expansion/,
 );
+
+const {monthContext,homeReading,dayInfo} = await import("../astro.mjs");
+const zone = "America/New_York";
+const middle = monthContext(p,new Date("2028-02-15T17:00Z"),zone);
+assert.equal(middle.past.from,"2028-02-01");
+assert.equal(middle.past.through,"2028-02-14");
+assert.equal(middle.ahead.from,"2028-02-16");
+assert.equal(middle.ahead.through,"2028-02-29");
+const first = monthContext(p,new Date("2027-01-01T17:00Z"),zone);
+assert.equal(first.past,null);
+assert.equal(first.stage,"early");
+const last = monthContext(p,new Date("2027-01-01T02:00Z"),zone);
+assert.equal(last.date,"2026-12-31");
+assert.equal(last.stage,"late");
+assert.equal(last.ahead.through,"2027-01-03");
+assert.equal(last.nextLabel,"Early January");
+const offline = homeReading("invalid",middle,dayInfo(p,today));
+assert.ok(!offline.ai && offline.past && offline.today && offline.ahead);
+console.log("Local month boundaries, leap day and offline home readings passed");

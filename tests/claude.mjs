@@ -49,17 +49,21 @@ global.fetch = async (url, opts) => {
   calls.push({ url, headers: opts.headers, body });
   if (mode === "429") return new Response("", { status: 429 });
   const more = body.messages.at(-1).content.includes("deeper reading");
-  const ending = more ? "can point to a preference for predictable hours." : "favors steady progress.";
+  const celestial = body.messages.at(-1).content.includes("Celestial insight");
+  const daily = body.messages.at(-1).content.includes("two short sentences");
+  const ending = daily ? "favors steady progress. Clear an hour for the project you care about." : more ? "can point to a preference for predictable hours." : "favors steady progress.";
   const delta = (d) => ({ type: "content_block_delta", delta: d });
+  const opening = celestial ? '{"past":"Earlier this month, plans may have needed extra care.",' : "Taurus Sun ";
+  const close = celestial ? '"today":"A quieter day could help you focus.","ahead":"There may be more room to explore new ideas."}' : ending;
   const raw = qwen ? ": heartbeat\n\n" + [
     {delta:{reasoning:"hidden"}},
-    {delta:{content:"Taurus Sun "}},
-    {delta:{content:ending},finish_reason:mode==="end_turn" || mode==="broken" ? "stop" : mode},
+    {delta:{content:opening}},
+    {delta:{content:close},finish_reason:mode==="end_turn" || mode==="broken" ? "stop" : mode},
   ].map(choice=>"data: "+JSON.stringify({model:expected,choices:[choice]})+"\r\n\r\n").join("") +
   (mode==="broken" ? "" : "data: [DONE]\n\n") : [
     delta({ type: "thinking_delta", thinking: "hidden" }),
-    delta({ type: "text_delta", text: "Taurus Sun " }),
-    delta({ type: "text_delta", text: ending }),
+    delta({ type: "text_delta", text: opening }),
+    delta({ type: "text_delta", text: close }),
     { type: "message_delta", delta: { stop_reason: mode } },
     ...(mode === "broken" ? [] : [{ type: "message_stop" }]),
   ]
@@ -130,7 +134,13 @@ try {
   plans.change("b", "upgrade", crypto.randomUUID());
   assert.ok((await ask("b")).at(-1).answer);
   assert.match(calls.at(-1).body.messages.at(-1).content, /Calendar year/);
-  assert.ok((await ask("b", "daily", "")).at(-1).answer);
+  const home = (await ask("b", "daily", "")).at(-1).answer;
+  assert.match(home,/progress\. Clear an hour/);
+  const dailyRules = calls.at(-1).body.system || calls.at(-1).body.messages[0].content;
+  assert.match(dailyRules,/Local noon/);
+  assert.match(dailyRules,/your natal/);
+  assert.doesNotMatch(dailyRules,/promotion/);
+  assert.equal((await ask("b", "daily", "")).at(-1).answer,home);
   assert.ok(
     (
       await ask("b", "partner", {
@@ -139,12 +149,16 @@ try {
       })
     ).at(-1).answer,
   );
+  const celestial = JSON.parse((await ask("b","daily","celestial-v2")).at(-1).answer);
+  assert.match(celestial.today,/quieter day/);
+  assert.match(celestial.ahead,/new ideas/);
+  assert.match(JSON.stringify(calls.at(-1).body), /nextLabel/);
   assert.equal(plans.change("b").total, 9);
   for (mode of ["429", "refusal", "max_tokens", "broken"]) {
     assert.ok((await ask()).at(-1).error);
     assert.equal(plans.change("a").total, 4);
   }
-  assert.equal(calls.length, 9);
+  assert.equal(calls.length, 10);
   for (const { url, headers, body } of calls) {
     if (qwen) {
       assert.equal(url,"https://openrouter.ai/api/v1/chat/completions");

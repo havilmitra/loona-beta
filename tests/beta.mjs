@@ -98,6 +98,18 @@ try {
   await t.getByText("Continue", { exact: true }).click();
   await enterBirth(t, "Tester");
   await t.locator(".logo .proBadge").waitFor();
+  await t.locator(".todayReading").waitFor();
+  await t.screenshot({path:"scratch/home-review.png"});
+  await t.getByText("Why this reading?",{exact:true}).click();
+  await t.locator(".todayBody details[open]").waitFor();
+  const rings=t.locator(".dailyResults button");
+  assert.equal(await rings.count(),3);
+  for(const i of [1,2,0]) {
+    await rings.nth(i).click();
+    assert.equal(await rings.nth(i).getAttribute("aria-pressed"),"true");
+    assert.ok(await t.locator(".areaDetail > p").innerText());
+  }
+  await t.locator(".dailyResults").screenshot({path:"scratch/area-review.png"});
   const tester = (await (await t.request.get(url + "/api/session")).json()).id;
   const check = await post(t, "plan", { id: tester, action: "status" });
   const b = await check.json();

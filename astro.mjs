@@ -257,7 +257,7 @@ const action = [
     "Compare two quotes before committing.",
     "Plan a treat that fits your budget.",
     "Finish a task you can add to your portfolio.",
-    "Ask a mentor which skill to practice next.",
+    "Compare the cost of a new opportunity with what you’d actually get from it.",
     "Review one recurring expense and its renewal date.",
   ],
   [
@@ -316,10 +316,13 @@ function contacts(birth, skyPoints) {
 }
 const clamp = (x) => Math.round(Math.min(100, Math.max(0, x)));
 const average = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-function score(hits, area) {
-  const relevant = hits
+function contributors(hits, area) {
+  return hits
     .filter((h) => area.includes(h.body) || area.includes(h.target))
     .slice(0, 5);
+}
+function score(hits, area) {
+  const relevant = contributors(hits, area);
   return clamp(
     68 + 25 * Math.tanh(relevant.reduce((sum, h) => sum + h.weight, 0) / 2),
   );
@@ -342,6 +345,21 @@ const cues = {
   Uranus: "what you could try differently",
   Neptune: "which assumptions need checking",
   Pluto: "what you are ready to let go of",
+};
+// A complete offline reading for each natal point, paired with the
+// contact's direction. Keep the two sentences on the same subject.
+const dailyNotes = {
+  Sun: ["Which goal still feels like yours? Give it the first open slot on your calendar.", "Someone else’s deadline can crowd out your own plans. Decide what can wait before taking on more."],
+  Moon: ["Small comforts count today. Make space for a familiar ritual, even if it’s just breakfast without your phone.", "If a message lands badly, give it a second read later. A little distance can change how it sounds."],
+  Mercury: ["A half-formed idea might be easier to explain out loud. Try a voice note before writing the whole thing out.", "A vague reply can mean several things. Ask about the one detail you actually need."],
+  Venus: ["A specific compliment can go a long way. Tell someone which small thing they did stuck with you.", "If you’re saying yes just to keep things easy, try suggesting a plan you’d enjoy too."],
+  Mars: ["Starting could be easier than deciding where to start. Give the smallest part of a project ten minutes.", "If everything feels urgent, check which deadline is real before rearranging your day."],
+  Jupiter: ["Follow the question you keep coming back to. A conversation with someone who’s tried it could be more useful than another hour of searching.", "A new opportunity can sound great before you see the time it takes. Ask what a typical week would look like."],
+  Saturn: ["One clear limit could free up your evening. Pick a realistic stopping point before you start.", "A packed schedule leaves little room for surprises. Which commitment could move by a day?"],
+  Uranus: ["Try a different approach to a familiar task. Keep the parts that actually save you time.", "If you’re tempted to change the whole plan, test one change first."],
+  Neptune: ["Give a creative idea a little room. A rough sketch or a short note is enough to come back to later.", "It’s easy to hear what you hope someone meant. Check what you both actually agreed to."],
+  Pluto: ["A habit that used to help might have run its course. Try skipping one unnecessary step today.", "If a conversation turns into a tug of war, come back to the decision you’re trying to make."],
+  Rising: ["A simple introduction can open a conversation. Mention what you’re working on and leave room for a question.", "If first impressions feel like pressure, start with one detail you’re comfortable sharing."],
 };
 export function dayInfo(p, date, exactInstant = false) {
   const d = new Date(date);
@@ -436,6 +454,9 @@ export function dayInfo(p, date, exactInstant = false) {
     retro,
     moon: signs[index(points.Moon)],
     lead: lead?.description || phase,
+    fallback: dailyNotes[lead?.target]?.[Number(cautious)] || brief,
+    leadTarget: lead?.target,
+    leadCue: lead ? cues[lead.target] : null,
     hits,
     brief:
       reflection +
@@ -454,6 +475,29 @@ export function dayInfo(p, date, exactInstant = false) {
     ],
   };
 }
+// Use the same strongest five contacts as the score. A single contact
+// illustrates the overall direction, even when other contacts are mixed.
+export function dailyAreas(info) {
+  return info.scores.map((value, i) => {
+    const relevant = contributors(info.hits, areas[i]);
+    const level = value >= 75 ? 2 : value <= 61 ? 0 : 1;
+    const hit = relevant.find(h => (h.weight < 0) === (value < 68)) || relevant[0];
+    const label = [
+      ["Check the fine print", "Take stock", "Plan ahead"],
+      ["Pace yourself", "Keep it steady", "Get moving"],
+      ["Give it space", "Check in", "Reach out"],
+    ][i][level];
+    const example = hit ? action[i][bodies.indexOf(hit.body)] :
+      ["Review your next bill.", "Leave a little space between plans.", "Check in with someone you miss."][i];
+    const context = [
+      ["Give yourself a pause before a purchase.", "A quick look at the numbers may be enough.", "A good prompt to revisit a goal you care about."],
+      ["A lighter schedule might suit you today.", "Aim for a rhythm you can comfortably repeat.", "If you have the energy, put it toward something you enjoy."],
+      ["A little more time to respond could help.", "A small, honest gesture can keep things easy.", "There’s room to make the first move."],
+    ][i][level];
+    return {label, example, context, contact:hit?.description, count:relevant.length};
+  });
+}
+
 export function windows(p, d) {
   const slots = [8, 10, 12, 14, 16, 18]
     .map((hour) => {
@@ -647,4 +691,62 @@ export function relationshipWeek(p, q, d) {
     " · " +
     top.summary
   );
+}
+
+// Sample each local noon independently so daylight saving changes don't shift dates.
+export function monthContext(person, instant, zone) {
+  const day = DateTime.fromJSDate(instant, {zone}).set({hour:12,minute:0,second:0,millisecond:0});
+  if (!day.isValid) throw Error("Invalid time zone");
+  const name = day.setLocale("en-US").monthLong;
+  const remaining = day.daysInMonth - day.day;
+  const start = day.startOf("month").set({hour:12});
+  function interval(first, length) {
+    if (!length) return null;
+    const samples = Array.from({length}, (_, i) => snapshot(person, first.plus({days:i}).toJSDate()));
+    const main = trend(samples);
+    if (!main) return null;
+    const gentle = main.weight >= 0;
+    const themes = {
+      Sun: ["making room for your own priorities","balancing your plans with what others expect"],
+      Moon: ["feeling at home in a familiar routine","finding time to recharge"],
+      Mercury: ["getting your point across","clearing up mixed messages"],
+      Venus: ["making time for people you enjoy","being honest about what you want from others"],
+      Mars: ["starting something you’ve put off","choosing where to spend your energy"],
+      Jupiter: ["exploring a new interest","deciding which opportunities are worth your time"],
+      Saturn: ["building a routine you can keep","making commitments that fit your schedule"],
+    };
+    return {
+      from:first.toISODate(), through:first.plus({days:length-1}).toISODate(),
+      contact:main.description, theme:themes[main.body][gentle ? 0 : 1],
+      natalFocus:person ? cues[main.target] : undefined,
+    };
+  }
+  return {
+    name, date:day.toISODate(), stage:day.day<=7 ? "early" : remaining<7 ? "late" : "mid",
+    past:interval(start,day.day-1),
+    ahead:interval(day.plus({days:1}), remaining || 3),
+    pastLabel:day.day===1 ? "New month" : day.day===2 ? "Yesterday" : name + " so far",
+    nextLabel:!remaining ? "Early " + day.plus({days:1}).setLocale("en-US").monthLong :
+      remaining===1 ? "Tomorrow" : remaining<7 ? "Last days of " + name : "Rest of " + name,
+  };
+}
+
+export function homeReading(value, month, today) {
+  let ai;
+  try {
+    const parsed = JSON.parse(value.trim().replace(/^```(?:json)?\s*|\s*```$/gi,""));
+    if (["past","today","ahead"].every(k => typeof parsed[k] === "string" &&
+        parsed[k].trim().length >= 8 && parsed[k].length <= 260) &&
+        new Set([parsed.past,parsed.today,parsed.ahead]).size === 3) ai = parsed;
+  } catch { /* The calculated reading is available without a model. */ }
+  const past = month.past
+    ? (month.pastLabel === "Yesterday" ? "Yesterday’s theme was " : "One theme so far has been ") + month.past.theme + "."
+    : "A new month is just beginning.";
+  const ahead = month.ahead
+    ? month.past?.theme === month.ahead.theme
+      ? "That theme continues. " + (month.ahead.natalFocus ? "Pay attention to " + month.ahead.natalFocus + "." : "Give yourself time to see how it develops.")
+      : "There could be more room for " + month.ahead.theme + "."
+    : "There’s no single theme that stands out for the days ahead.";
+  return {past:month.past && ai ? ai.past : past, today:ai?.today || today.fallback,
+    ahead:ai?.ahead || ahead, ai:!!ai};
 }

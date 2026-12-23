@@ -54,6 +54,7 @@ export async function ai(
       body: JSON.stringify({
         kind,
         chart: p ? chart(p) : null,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         noon: new Date().setHours(12, 0, 0, 0),
         date: new Date().toDateString(),
         extra,

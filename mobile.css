@@ -707,3 +707,49 @@ main > .chat {
   max-height: 48dvh;
   overflow-y: auto;
 }
+
+.todayReading {
+  margin:16px 0;
+  background:white;
+  border:1px solid #ece7f3;
+  border-radius:24px;
+  overflow:hidden;
+  box-shadow:0 6px 22px #47337208;
+}
+.todayReading .skyHero {
+  border-radius:0;
+  margin:0;
+  min-height:148px;
+  padding:21px 20px 40px;
+}
+.todayReading .skyHero div {
+  margin-top:11px;
+  font-size:clamp(26px,7.4vw,32px);
+  max-width:66%;
+  line-height:1.08;
+}
+.todayBody {padding:17px 19px 12px}
+.todayBody > strong {color:#705590;font-size:13px}
+.todayBody > p,.areaDetail > p {line-height:1.55;margin:8px 0 0;font-size:16px}
+.todayBody .skyNote {border-top:1px solid #eee8f5;background:none;padding:12px 0 2px;margin:13px 0 0;border-radius:0}
+.todayBody .skyNote summary {font-size:13px}
+.dailyResults {padding:0;overflow:hidden}
+.dailyResults .rings {padding:12px 10px 0;align-items:stretch;gap:4px}
+.dailyResults .rings button {
+  flex:1;min-width:0;border-radius:16px 16px 0 0;
+  padding:10px 0 12px;font-size:14px;
+}
+.dailyResults .rings button[aria-pressed=true] {background:#f4effb;color:#634588}
+.dailyResults .rings button:focus-visible {outline:2px solid #8860b9;outline-offset:-2px}
+.dailyResults .circle {width:min(78px,20vw);height:min(78px,20vw);font-size:18px;margin-bottom:5px}
+.areaDetail {padding:16px 18px;background:#f4effb;margin:0 10px 10px;border-radius:0 0 16px 16px}
+.areaDetail h3 {margin:0;font-size:21px}
+.areaDetail > p {font-size:15px}
+.areaDetail small {margin-top:10px;color:#644b80;font-weight:600}
+.areaDetail details {font-size:13px;color:#574763;margin-top:10px;line-height:1.5}
+.areaDetail summary {cursor:pointer}
+.todayBody > strong:not(:first-child) {margin-top:14px}
+.todayBody > strong {font-size:14px}
+.todayBody > p {margin-top:3px;font-size:15px;line-height:1.48}
+.todayBody > .todayLabel {color:#5e408a}
+.todayBody > .todayLabel + p {font-weight:500;font-size:16px}

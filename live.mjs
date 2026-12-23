@@ -11,6 +11,8 @@ import {
 import {
   chart as birthChart,
   dayInfo,
+  monthContext,
+  homeReading,
   formatPoint,
   moonPhaseName,
 } from "./astro.mjs";
@@ -218,7 +220,7 @@ export function installAI(app, plans, qaLog) {
         extra.length <= 64
       ) {
         prompt =
-          "Give one practical suggestion for today in 10 to 16 words, starting with the supplied natal placement. Use one sentence.";
+          "Write today’s personal reading in two short sentences, 25–44 words total. Translate the supplied contact into one specific everyday tension or opportunity. Follow with one concrete thing to try. Sound warm, candid and conversational. No predictions, assumptions, slogans, forced slang, lists or markdown. The app already displays the exact chart detail and title, so skip planet names, sign names and headings.";
       } else if (
         kind === "partner" &&
         describe(extra?.chart) &&
@@ -243,6 +245,17 @@ export function installAI(app, plans, qaLog) {
           ? new Date(at)
           : new Date();
       const info = dayInfo(person, localNoon, true);
+      let month;
+      if (kind === "daily" && extra === "celestial-v2") {
+        try {
+          month = monthContext(person, localNoon, req.body.zone || "UTC");
+        } catch { return res.sendStatus(400); }
+        prompt = `Write the three parts of Celestial insight for a phone. Use simple, natural English. Return only JSON with string keys "past", "today", "ahead". No markdown or headings. No astrology terms, dates, jargon or predictions. Translate the chart into familiar situations. Do not claim to know what happened, how the person feels or what will happen.
+past: One sentence about what may have felt easy or demanding over the elapsed days only. If past is null, simply acknowledge a new month.
+today: Two short sentences. Give a general sense of the day's pace or mood and one concrete example of how it could play out. Use today's theme, not a list of tasks.
+ahead: One sentence on how the remaining days could feel. Use the nextLabel time frame. If a theme continues, explain how it might develop. Never force a change.
+Keep the whole reading under 80 words. Be brief about the past early in the month and focus on what remains. Near month end give more space to reflection. Avoid repeating the same point across sections.`;
+      }
       const focus = chartFocus(
         natal?.targets ?? {},
         kind === "chat" ? prompt : kind === "partner" ? "relationship" : "",
@@ -289,8 +302,13 @@ export function installAI(app, plans, qaLog) {
             ? "Keep it conversational and under 90 words unless the user specifies a different format."
             : "Give the reasoning and the practical implications without repeating yourself.");
       }
-      const rules =
-        system +
+      const rules = kind === "daily"
+        ? [system, month ? JSON.stringify(month) : "", "Local date", date, "Local noon", info.lead, info.phase, "Moon in", info.moon,
+           "Theme", info.tone, "Focus", info.focus, "Watch for", info.warning,
+           info.leadTarget && Number.isFinite(natal.targets[info.leadTarget])
+             ? "Natal " + info.leadTarget + " in " + signs[Math.floor(natal.targets[info.leadTarget]/30)] + " relates to " + info.leadCue
+             : "Use the lunar phase alone."].join(". ")
+        : system +
         " Today is " +
         date +
         ". " +
@@ -393,7 +411,7 @@ export function installAI(app, plans, qaLog) {
               await session.promptWithMeta(prompt, {
                 kind,
                 maxTokens:
-                  kind === "chat" ? 2048 : kind === "daily" ? 128 : 768,
+                  kind === "chat" ? 2048 : kind === "daily" ? (month ? 420 : 220) : 768,
                 temperature: 0.65,
                 topP: 0.9,
                 signal: cancel.signal,
@@ -448,13 +466,15 @@ export function installAI(app, plans, qaLog) {
                 if (cancel.signal.aborted) throw e;
               }
             }
-            if (kind === "daily")
-              answer = answer
-                .replace(/^["“]|["”]$/g, "")
-                .split(/(?<=[.!?])\s/)[0];
+            if (month) {
+              const reading = homeReading(answer, month, info);
+              if (!reading.ai) throw Error("Invalid daily format");
+              answer = JSON.stringify(reading);
+            } else if (kind === "daily")
+              answer = answer.replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ").trim();
             if (
               answer &&
-              kind !== "chat" &&
+              kind === "partner" &&
               focus &&
               !Object.entries(natal.targets).some(([body, lon]) => {
                 const sign = signs[Math.floor(lon / 30)];
@@ -465,15 +485,12 @@ export function installAI(app, plans, qaLog) {
               })
             ) {
               const label = focus.sign + " " + focus.body;
-              answer =
-                kind === "daily"
-                  ? label + " · " + answer
-                  : "**Your chart · " + label + "**\n\n" + answer;
+              answer = "**Your chart · " + label + "**\n\n" + answer;
             }
             if (
               !answer ||
               answer.length > 12000 ||
-              (kind === "daily" && answer.length > 180)
+              (kind === "daily" && !month && answer.length > 340)
             )
               throw Error("Invalid output");
             if (kind !== "chat") {

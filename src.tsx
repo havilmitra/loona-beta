@@ -1,3 +1,4 @@
+import { dailyAreas, monthContext, homeReading } from "./astro.mjs";
 import { BetaPanel } from "./Beta";
 import { expandReading } from "./reading.mjs";
 import { chartFocus, scopeNotice } from "./conversation.mjs";
@@ -73,7 +74,7 @@ import "./mobile.css";
 import { Button } from "./button";
 const tabs = ["Today", "Forecast", "Ask Loona", "Partners", "Profile"],
   icons = [Sun, CalendarDays, Sparkles, Heart, UserRound];
-const areas = ["Wealth", "Health", "Love"],
+const areas = ["Money", "Energy", "Love"],
   colors = ["#739c89", "#769bc9", "#dc878f"];
 const local = localStorage;
 const pretty = (
@@ -234,11 +235,16 @@ function Today({
 }: any) {
   const c = chart(p),
     info = dayInfo(p, d),
-    { scores, quote, yes, no, tone } = info,
+    { scores, yes, no, tone } = info,
+    breakdown = dailyAreas(info),
+    [selected, selectArea] = useState(0),
+    activeArea = breakdown[selected],
     [best, slow] = windows(p, d),
     [choice, choose] = useState(-1),
     [thought, set] = useState("");
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const key = [
+    zone,
     c.sun,
     c.moon,
     c.rising,
@@ -248,12 +254,14 @@ function Today({
     p?.time,
     p?.city,
   ].join("-");
+  const month = React.useMemo(() => monthContext(p, d, zone), [key,p]);
+  const reading = homeReading(thought,month,info);
   useEffect(() => {
     const cancel = new AbortController();
     let active = true;
     set("");
     if (!guest)
-      ai("daily", p, tone, undefined, cancel.signal)
+      ai("daily", p, web ? "celestial-v2" : tone, undefined, cancel.signal)
         .then((v) => {
           if (active && v) set(v);
         })
@@ -314,11 +322,12 @@ function Today({
         )}
         <i />
         <span>
-          <Sunrise size={17} />
-          {tone}
+          <LunarDisc date={new Date(new Date(d).setHours(12, 0, 0, 0))} size={17} />
+          Moon in {info.moon}
         </span>
       </div>
-      <section
+      <section className="todayReading">
+      <header
         className={
           "insight skyHero" +
           (d.getHours() >= 18 || d.getHours() < 5 ? " twilight" : "")
@@ -326,9 +335,18 @@ function Today({
       >
         <strong>
           <Sparkles size={17} />
-          Celestial insight{thought && " · AI"}
+          Celestial insight
         </strong>
-        <div>{thought || quote}</div>
+        <div>{tone}</div>
+      </header>
+      <div className="todayBody">
+        {month.past && <><strong>{month.pastLabel}</strong><p>{reading.past}</p></>}
+        <strong className="todayLabel"><Sparkles size={15}/>Today</strong>
+        <p>{reading.today}</p>
+        <strong>{month.nextLabel}</strong>
+        <p>{reading.ahead}</p>
+        <SkyNote p={p} info={info} d={d} ai={reading.ai} month={month} />
+      </div>
       </section>
       {daily && <DailyCard daily={daily} open={openDaily} />}
       <div className="pair">
@@ -340,7 +358,7 @@ function Today({
                 <span>
                   <Icon size={17} strokeWidth={2.5} />
                 </span>
-                {i ? "Don’t" : "Do"}
+                {i ? "Watch for" : "Try today"}
               </h3>
               {list.map((v) => (
                 <div className="item" key={v}>
@@ -358,11 +376,12 @@ function Today({
           View week <ChevronRight size={15} />
         </button>
       </div>
-      <article className="rings">
+      <article className="dailyResults">
+      <div className="rings" role="group" aria-label="Explore your daily scores">
         {scores.map((v, i) => {
           const Icon = [Wallet, Activity, Heart][i];
           return (
-            <div key={i}>
+            <button key={i} aria-pressed={selected === i} onClick={() => selectArea(i)}>
               <div className="circle">
                 <svg viewBox="0 0 90 90">
                   <circle
@@ -391,35 +410,37 @@ function Today({
                 {v}
               </div>
               <b>{areas[i]}</b>
-              <small>
-                {
-                  (v > 78
-                    ? ["Review goals", "Get moving", "Open up"]
-                    : ["Spend slowly", "Rest up", "Listen first"])[i]
-                }
-              </small>
-            </div>
+            </button>
           );
         })}
+      </div>
+      <div className="areaDetail" aria-live="polite">
+        <h3>{activeArea.label}</h3>
+        <p>{activeArea.context} {activeArea.example}</p>
+        <small>{activeArea.contact || "No close contacts today"}</small>
+        <details>
+          <summary>How this score works</summary>
+          <p>68 is the starting point. Up to five of the closest relevant angles shift it up or down. Today’s {areas[selected].toLowerCase()} score uses {activeArea.count} {activeArea.count === 1 ? "angle" : "angles"}. It’s a reflection prompt, not a probability.</p>
+        </details>
+      </div>
       </article>
-      <SkyNote p={p} info={info} d={d} />
       <Weather />
       <div className="pair">
         <article>
           <strong>
             <Sun size={16} />
-            Best time
+            Focus window
           </strong>
           <h3>{best}</h3>
-          Start your big task.
+          Try a task that needs your full attention.
         </article>
         <article>
           <strong>
             <Clock size={16} />
-            Caution window
+            Slow down
           </strong>
           <h3>{slow}</h3>
-          Pause before replying.
+          Leave a gap between plans.
         </article>
       </div>
       <section className="banner">
@@ -460,20 +481,20 @@ function Today({
                   scores[1] < 70,
                 ][i]
                   ? [
-                      "Voice notes only.",
-                      "Try the double text.",
+                      "Double-check the details.",
+                      "Ask where things stand.",
                       "Leave it in the cart.",
-                      "Brunch, then vanish.",
+                      "Keep plans short.",
                       "One tab at a time.",
-                      "Pillow by ten.",
+                      "Leave time to unwind.",
                     ]
                   : [
                       "Send the meme.",
                       "Coffee, no pressure.",
-                      "Tiny treat energy.",
+                      "Check your fun budget.",
                       "Room for one more.",
                       "Headphones on.",
-                      "Retire the scroll.",
+                      "Mute late alerts.",
                     ])[i]
               }
             </article>
@@ -520,7 +541,7 @@ function Today({
     </>
   );
 }
-function SkyNote({ p, info, d }) {
+function SkyNote({ p, info, d, ai, month }) {
   return (
     <details className="skyNote">
       <summary>
@@ -529,12 +550,15 @@ function SkyNote({ p, info, d }) {
           size={22}
         />
         <span>
-          {info.phase} · {info.moon}
+          Why this reading?
         </span>
         <ChevronDown size={15} />
       </summary>
-      <p>{info.lead}</p>
-      <p>{info.brief}</p>
+      {month.past && <p>{month.pastLabel} · {month.past.contact}</p>}
+      <p>Today · {info.lead}</p>
+      {month.ahead && <p>{month.nextLabel} · {month.ahead.contact}</p>}
+      {info.leadCue && <p>The focus today is {info.focus}. {info.leadTarget} adds a question about {info.leadCue}.</p>}
+      <small>{ai ? "AI reading" : "Chart reading"} · {info.phase}</small>
       <small>
         Moon in {info.moon} · Mercury {info.retro ? "retrograde" : "direct"} at
         local noon.
@@ -543,7 +567,7 @@ function SkyNote({ p, info, d }) {
         {p
           ? "Based on the angles between the sky and your birth chart."
           : "General reading based on angles between planets today. Add birth details in Profile to personalize it."}{" "}
-        The degree value shows how close the angle is to exact. Time windows
+        Monthly themes use recurring angles sampled at local noon. The degree value shows how close the angle is to exact. Time windows
         compare the Moon’s angles every two hours from 9 am to 7 pm. Scores and
         time windows are prompts for reflection, not health or financial
         predictions.
