@@ -345,7 +345,6 @@ function Today({
         <p>{reading.today}</p>
         <strong>{month.nextLabel}</strong>
         <p>{reading.ahead}</p>
-        <SkyNote p={p} info={info} d={d} ai={reading.ai} month={month} />
       </div>
       </section>
       {daily && <DailyCard daily={daily} open={openDaily} />}
@@ -539,40 +538,6 @@ function Today({
         </>
       )}
     </>
-  );
-}
-function SkyNote({ p, info, d, ai, month }) {
-  return (
-    <details className="skyNote">
-      <summary>
-        <LunarDisc
-          date={new Date(new Date(d).setHours(12, 0, 0, 0))}
-          size={22}
-        />
-        <span>
-          Why this reading?
-        </span>
-        <ChevronDown size={15} />
-      </summary>
-      {month.past && <p>{month.pastLabel} · {month.past.contact}</p>}
-      <p>Today · {info.lead}</p>
-      {month.ahead && <p>{month.nextLabel} · {month.ahead.contact}</p>}
-      {info.leadCue && <p>The focus today is {info.focus}. {info.leadTarget} adds a question about {info.leadCue}.</p>}
-      <small>{ai ? "AI reading" : "Chart reading"} · {info.phase}</small>
-      <small>
-        Moon in {info.moon} · Mercury {info.retro ? "retrograde" : "direct"} at
-        local noon.
-      </small>
-      <small>
-        {p
-          ? "Based on the angles between the sky and your birth chart."
-          : "General reading based on angles between planets today. Add birth details in Profile to personalize it."}{" "}
-        Monthly themes use recurring angles sampled at local noon. The degree value shows how close the angle is to exact. Time windows
-        compare the Moon’s angles every two hours from 9 am to 7 pm. Scores and
-        time windows are prompts for reflection, not health or financial
-        predictions.
-      </small>
-    </details>
   );
 }
 function LongForecast({ id, unit, anchor }) {

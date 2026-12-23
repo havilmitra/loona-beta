@@ -100,8 +100,8 @@ try {
   await t.locator(".logo .proBadge").waitFor();
   await t.locator(".todayReading").waitFor();
   await t.screenshot({path:"scratch/home-review.png"});
-  await t.getByText("Why this reading?",{exact:true}).click();
-  await t.locator(".todayBody details[open]").waitFor();
+  assert.equal(await t.locator(".todayReading details").count(), 0);
+  assert.ok(await t.locator(".todayBody .todayLabel + p").innerText());
   const rings=t.locator(".dailyResults button");
   assert.equal(await rings.count(),3);
   for(const i of [1,2,0]) {

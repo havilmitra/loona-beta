@@ -731,8 +731,6 @@ main > .chat {
 .todayBody {padding:17px 19px 12px}
 .todayBody > strong {color:#705590;font-size:13px}
 .todayBody > p,.areaDetail > p {line-height:1.55;margin:8px 0 0;font-size:16px}
-.todayBody .skyNote {border-top:1px solid #eee8f5;background:none;padding:12px 0 2px;margin:13px 0 0;border-radius:0}
-.todayBody .skyNote summary {font-size:13px}
 .dailyResults {padding:0;overflow:hidden}
 .dailyResults .rings {padding:12px 10px 0;align-items:stretch;gap:4px}
 .dailyResults .rings button {
