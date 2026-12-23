@@ -417,10 +417,6 @@ function Today({
         <h3>{activeArea.label}</h3>
         <p>{activeArea.context} {activeArea.example}</p>
         <small>{activeArea.contact || "No close contacts today"}</small>
-        <details>
-          <summary>How this score works</summary>
-          <p>68 is the starting point. Up to five of the closest relevant angles shift it up or down. Today’s {areas[selected].toLowerCase()} score uses {activeArea.count} {activeArea.count === 1 ? "angle" : "angles"}. It’s a reflection prompt, not a probability.</p>
-        </details>
       </div>
       </article>
       <Weather />

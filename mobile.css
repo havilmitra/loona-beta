@@ -744,8 +744,6 @@ main > .chat {
 .areaDetail h3 {margin:0;font-size:21px}
 .areaDetail > p {font-size:15px}
 .areaDetail small {margin-top:10px;color:#644b80;font-weight:600}
-.areaDetail details {font-size:13px;color:#574763;margin-top:10px;line-height:1.5}
-.areaDetail summary {cursor:pointer}
 .todayBody > strong:not(:first-child) {margin-top:14px}
 .todayBody > strong {font-size:14px}
 .todayBody > p {margin-top:3px;font-size:15px;line-height:1.48}

@@ -108,6 +108,7 @@ try {
     await rings.nth(i).click();
     assert.equal(await rings.nth(i).getAttribute("aria-pressed"),"true");
     assert.ok(await t.locator(".areaDetail > p").innerText());
+    assert.equal(await t.locator(".areaDetail details").count(), 0);
   }
   await t.locator(".dailyResults").screenshot({path:"scratch/area-review.png"});
   const tester = (await (await t.request.get(url + "/api/session")).json()).id;
