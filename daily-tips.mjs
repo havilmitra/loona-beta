@@ -18,13 +18,13 @@ const tips = {
     ["Plan a quiet evening", "Guilt about resting"],
     ["Get a little daylight", "Late-night scrolling"],
     ["Name the feeling", "Reacting on impulse"],
-    ["Leave lunch unbooked", "Absorbing others’ stress"],
+    ["Leave lunch unbooked", "Taking on someone else’s worry"],
   ],
   Mercury: [
     ["Confirm the meeting time", "Vague replies"],
     ["Ask one clear question", "Reading into emojis"],
-    ["Send a short update", "Buried requests"],
-    ["Check the address", "Missing attachments"],
+    ["Send a short update", "Hiding the main point"],
+    ["Check the meeting link", "Using an old invite"],
     ["Read the draft aloud", "An unintended tone"],
     ["Summarize the plan", "Mixed-up dates"],
     ["Write down the next step", "Too many open tabs"],
@@ -33,10 +33,10 @@ const tips = {
   Venus: [
     ["Suggest a coffee date", "Saying yes from guilt"],
     ["Give a real compliment", "Fishing for reassurance"],
-    ["Set a night-out budget", "Hidden fees"],
+    ["Suggest a low-key plan", "Spending to fit in"],
     ["Send a thank-you text", "Keeping score"],
     ["Share a favorite song", "Expecting instant replies"],
-    ["Ask what they’d enjoy", "Planning for two alone"],
+    ["Ask what they’d enjoy", "Deciding for both of you"],
     ["Invite a friend over", "Overspending to impress"],
     ["Say what feels fair", "Quiet resentment"],
   ],
@@ -44,30 +44,30 @@ const tips = {
     ["Start a ten-minute task", "Rushing the last step"],
     ["Stretch between calls", "Working through fatigue"],
     ["Tackle the tricky part", "Splitting your attention"],
-    ["Take the stairs if able", "Trying to outdo someone"],
+    ["Work at your own pace", "Racing to finish first"],
     ["Clear your workspace", "Starting five jobs at once"],
     ["Ask for a decision", "An impatient follow-up"],
-    ["Try a new route", "Leaving in a rush"],
+    ["Start five minutes early", "Skipping the final check"],
     ["Break a task in two", "Unrealistic time estimates"],
   ],
   Jupiter: [
     ["Try a short tutorial", "Buying unused courses"],
-    ["Ask how someone started", "Overnight success stories"],
+    ["Ask how someone started", "Comparing your starting point"],
     ["Compare two options", "Overlooking the cost"],
     ["Explore a new place", "Packing the day too full"],
     ["Test a small idea", "Promising quick results"],
     ["Read a different view", "Jumping to conclusions"],
-    ["List the upside", "Ignoring the trade-off"],
-    ["Price out a trip", "Nonrefundable deposits"],
+    ["List the upside", "Ignoring the time it takes"],
+    ["Try a free sample", "Committing too soon"],
   ],
   Saturn: [
     ["Block a focus hour", "Back-to-back calls"],
-    ["Check one renewal", "Forgotten subscriptions"],
+    ["Set a reminder", "Missing a deadline"],
     ["Set a stopping time", "One more late task"],
     ["Move a flexible deadline", "Double bookings"],
-    ["Review a recurring bill", "Automatic price hikes"],
+    ["Check tomorrow’s calendar", "Plans that overlap"],
     ["Delegate one step", "Taking on extra work"],
-    ["Add a travel buffer", "Tight connections"],
+    ["Leave a ten-minute gap", "No time between plans"],
     ["Clarify who owns a task", "Unspoken expectations"],
   ],
 };
@@ -77,9 +77,17 @@ export function dailyTips(info, date) {
   const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
   const bodies = Object.keys(tips);
   const lead = info.hits.find(h => h.description === info.lead);
-  const ranked = [lead?.body, lead?.target, ...info.hits.flatMap(h => [h.body, h.target])];
-  const fallback = bodies.map((_, i) => bodies[(i + day) % bodies.length]);
-  const themes = [...new Set([...ranked, ...fallback].filter(b => bodies.includes(b)))].slice(0, 3);
+  // Keep the three pairs within one theme instead of mixing unrelated transits.
+  const groups = {
+    Sun: ["Sun", "Mars", "Saturn"],
+    Moon: ["Moon", "Venus", "Mercury"],
+    Venus: ["Venus", "Mercury", "Moon"],
+    Mercury: ["Mercury", "Moon", "Venus"],
+    Mars: ["Mars", "Saturn", "Sun"],
+    Jupiter: ["Jupiter", "Sun", "Mars"],
+    Saturn: ["Saturn", "Mars", "Sun"],
+  };
+  const themes = groups[lead?.body] || groups.Moon;
   const picks = themes.map(body => {
     const pool = tips[body];
     return pool[(day + bodies.indexOf(body) * 3) % pool.length];

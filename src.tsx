@@ -1,3 +1,4 @@
+import { LocationAccess, Weather } from "./Weather";
 import { dailyTips } from "./daily-tips.mjs";
 import { dailyAreas, monthContext, homeReading } from "./astro.mjs";
 import { BetaPanel } from "./Beta";
@@ -21,8 +22,6 @@ import {
   BriefcaseBusiness,
   Orbit,
   Sun,
-  Sunrise,
-  Sunset,
   CalendarDays,
   Sparkles,
   Heart,
@@ -30,7 +29,6 @@ import {
   Check,
   X,
   Wallet,
-  CloudSun,
   ChevronRight,
   ChevronDown,
   Users,
@@ -42,12 +40,9 @@ import {
   ArrowLeft,
   Settings,
   LogOut,
-  CloudRain,
-  Snowflake,
   Clock,
   RefreshCw,
   Activity,
-  Cloud,
 } from "lucide-react";
 import {
   demo,
@@ -127,99 +122,6 @@ function Rows({ items }: any) {
         </div>
       ))}
     </article>
-  );
-}
-function Weather() {
-  const [w, set] = useState<any>(JSON.parse(local.weather || "null")),
-    [message, msg] = useState("");
-  async function fetchWeather(lat, lon, city = "") {
-    try {
-      const u =
-        "https://api.open-meteo.com/v1/forecast?latitude=" +
-        lat +
-        "&longitude=" +
-        lon +
-        "&current=temperature_2m,weather_code&daily=sunrise,sunset&temperature_unit=fahrenheit&timezone=auto&forecast_days=1";
-      const { current, daily } = await (await fetch(u)).json();
-      const value = {
-        lat,
-        lon,
-        city: city || "Current location",
-        temp: Math.round(current.temperature_2m),
-        code: current.weather_code,
-        rise: daily.sunrise[0],
-        set: daily.sunset[0],
-        time: Date.now(),
-      };
-      set(value);
-      msg("");
-      local.weather = JSON.stringify(value);
-      if (!city) {
-        const r = await (
-          await fetch(
-            "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" +
-              lat +
-              "&longitude=" +
-              lon +
-              "&localityLanguage=en",
-          )
-        ).json();
-        value.city =
-          [r.city || r.locality, r.principalSubdivision]
-            .filter(Boolean)
-            .join(", ") || value.city;
-        set({ ...value });
-        local.weather = JSON.stringify(value);
-      }
-    } catch {
-      msg("Weather unavailable · Retry");
-    }
-  }
-  useEffect(() => {
-    if (w && Date.now() - w.time > 1800000) fetchWeather(w.lat, w.lon, w.city);
-  }, []);
-  const Icon =
-    !w || w.code < 2
-      ? Sun
-      : w.code < 4
-        ? CloudSun
-        : w.code < 50
-          ? Cloud
-          : w.code >= 71 && w.code <= 77
-            ? Snowflake
-            : CloudRain;
-  return (
-    <button
-      className="weather"
-      onClick={() => {
-        msg("Locating…");
-        if (!navigator.geolocation) return msg("Location unavailable");
-        navigator.geolocation.getCurrentPosition(
-          ({ coords: c }) => fetchWeather(c.latitude, c.longitude),
-          () => msg("Allow location to retry"),
-          { timeout: 10000 },
-        );
-      }}
-    >
-      <Icon />
-      {message ||
-        (!w ? (
-          "Use my location for local weather"
-        ) : (
-          <>
-            <span>
-              {w.city}
-              <br />
-              {w.temp}°F
-            </span>
-            <Sunrise />
-            {w.rise.slice(-5)}
-            <Sunset />
-            {w.set.slice(-5)}
-          </>
-        ))}
-      <ChevronRight />
-    </button>
   );
 }
 function Today({
@@ -349,6 +251,7 @@ function Today({
         <p>{reading.ahead}</p>
       </div>
       </section>
+      <Weather />
       {daily && <DailyCard daily={daily} open={openDaily} />}
       <div className="pair">
         {[yes, no].map((list, i) => {
@@ -421,7 +324,6 @@ function Today({
         <small>{activeArea.contact || "No close contacts today"}</small>
       </div>
       </article>
-      <Weather />
       <div className="pair">
         <article>
           <strong>
@@ -2284,6 +2186,7 @@ function App() {
           {error} <button onClick={() => location.reload()}>Retry</button>
         </p>
       )}
+      <LocationAccessIfSignedIn id={id && p ? id : null} logout={logout}>
       <AnimatePresence mode="wait">
         <motion.div
           key={tab + "-" + !!p + "-" + id}
@@ -2314,8 +2217,12 @@ function App() {
           })}
         </nav>
       )}
+      </LocationAccessIfSignedIn>
     </main>
   );
+}
+function LocationAccessIfSignedIn({id,logout,children}) {
+  return id ? <LocationAccess key={id} logout={logout}>{children}</LocationAccess> : children;
 }
 const web = (import.meta as any).env.VITE_WEB === "1";
 async function request(path: string, body?: any) {
@@ -2400,10 +2307,10 @@ function PreviewInfo({ provider }) {
         Google receives birthplace searches.
       </p>
       <p>
-        If you allow weather access, your browser sends coordinates to
-        Open-Meteo and BigDataCloud. It caches the result and coordinates
-        locally until you sign out. Clear site data and revoke location
-        permission to remove access.
+        Location access is required after sign-in. Your browser sends approximate
+        coordinates to Open-Meteo and BigDataCloud for local weather. Loona keeps
+        them in memory and refreshes them while the app is open. Revoke location
+        permission in browser settings to stop access.
       </p>
       <h3>Your choices</h3>
       <p>
@@ -2993,6 +2900,7 @@ function WebApp() {
             {error} <button onClick={() => location.reload()}>Reload</button>
           </div>
         )}
+        <LocationAccessIfSignedIn id={account?.id} logout={logout}>
         {account && !setup && (
           <ForecastNotice
             daily={daily}
@@ -3241,6 +3149,7 @@ function WebApp() {
             </nav>
           </>
         )}
+        </LocationAccessIfSignedIn>
       </main>
     </ProAccess.Provider>
   );

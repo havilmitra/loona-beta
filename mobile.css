@@ -749,3 +749,19 @@ main > .chat {
 .todayBody > p {margin-top:3px;font-size:15px;line-height:1.48}
 .todayBody > .todayLabel {color:#5e408a}
 .todayBody > .todayLabel + p {font-weight:500;font-size:16px}
+.locationGate {margin:12vh auto 0;text-align:center;max-width:370px;padding:26px 18px}
+.locationGate > svg {margin:auto;color:#8062aa}
+.locationGate p {font-size:15px;line-height:1.5;margin:14px auto;color:#52475e}
+.locationGate p:nth-of-type(2) {font-size:13px}
+.locationGate button {margin:14px auto}
+.locationGate .link {display:flex;padding:10px}
+.localWeather {margin:14px 0;padding:12px 18px 15px;background:linear-gradient(120deg,#f2f3ff,#fff5ea)}
+.localWeather .between button {min-height:40px;min-width:40px;display:grid;place-items:center;color:#725890}
+.localWeather strong {overflow-wrap:anywhere}
+.weatherNow,.weatherFacts {display:flex;align-items:center;gap:12px}
+.weatherNow svg {color:#7653a2}
+.weatherNow h2 {font-size:32px;margin:0 4px 0 0}
+.weatherFacts {font-size:12px;justify-content:space-between;border-top:1px solid #decfee;margin:12px 0;padding-top:10px;flex-wrap:wrap}
+.weatherFacts b {display:block;font-size:14px}
+.localWeather a {text-decoration:underline}
+.localWeather [role=status]:not(:empty) {font-size:13px;margin-top:8px}

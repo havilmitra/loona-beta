@@ -50,6 +50,15 @@ try {
   const page = async () => {
     const p = await browser.newPage({ viewport: { width: 375, height: 812 } });
     p.setDefaultTimeout(6500);
+    await p.context().setGeolocation({latitude:43.65321,longitude:-79.38321});
+    await p.route("https://api.bigdatacloud.net/**",r=>r.fulfill({json:{city:"Toronto",principalSubdivision:"Ontario"}}));
+    await p.route("https://api.open-meteo.com/**",r=>{
+      const params=new URL(r.request().url()).searchParams;
+      assert.equal(params.get("latitude"),"43.65");
+      assert.equal(params.get("longitude"),"-79.38");
+      return r.fulfill({json:{current:{temperature_2m:48,weather_code:3,is_day:1,time:"2026-12-23T09:00"},
+        daily:{temperature_2m_max:[52],temperature_2m_min:[42],precipitation_probability_max:[20],sunrise:["2026-12-23T07:30"],sunset:["2026-12-23T16:50"]}}});
+    });
     await p.route("**/api/ai", (r) => r.abort());
     return p;
   };
@@ -76,6 +85,7 @@ try {
   assert.equal(invites.member(id).owner,1);
   assert.equal((await signup(mail, setupCode, profile)).status(),403);
   assert.equal(betaAccess(db,"other@example.org:"+setupCode).check("other@example.org",setupCode),false);
+  await a.context().grantPermissions(["geolocation"],{origin:url});
   await a.goto(url + "/admin");
   await a.getByText("Beta admin", { exact: true }).waitFor();
   const email = "tester@example.org";
@@ -97,7 +107,18 @@ try {
   await t.locator("[name=password]").fill(password);
   await t.getByText("Continue", { exact: true }).click();
   await enterBirth(t, "Tester");
+  await t.getByRole("button",{name:/Allow location|Try again/}).waitFor();
+  assert.equal(await t.locator("nav").count(),0);
+  assert.equal(await t.locator(".todayReading").count(),0);
+  await t.context().grantPermissions(["geolocation"],{origin:url});
   await t.locator(".logo .proBadge").waitFor();
+  await t.getByText("Toronto, Ontario").waitFor();
+  await t.getByText("48°F").waitFor();
+  await t.locator(".localWeather").screenshot({path:"scratch/weather.png"});
+  await t.context().clearPermissions();
+  await t.getByRole("button",{name:/Allow location|Try again/}).waitFor();
+  assert.equal(await t.locator("nav").count(),0);
+  await t.context().grantPermissions(["geolocation"],{origin:url});
   await t.locator(".todayReading").waitFor();
   await t.screenshot({path:"scratch/home-review.png"});
   assert.equal(await t.locator(".todayReading details").count(), 0);
