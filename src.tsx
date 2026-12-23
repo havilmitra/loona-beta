@@ -1,3 +1,4 @@
+import { dailyTips } from "./daily-tips.mjs";
 import { dailyAreas, monthContext, homeReading } from "./astro.mjs";
 import { BetaPanel } from "./Beta";
 import { expandReading } from "./reading.mjs";
@@ -235,7 +236,8 @@ function Today({
 }: any) {
   const c = chart(p),
     info = dayInfo(p, d),
-    { scores, yes, no, tone } = info,
+    { scores, tone } = info,
+    { yes, no } = dailyTips(info, d),
     breakdown = dailyAreas(info),
     [selected, selectArea] = useState(0),
     activeArea = breakdown[selected],

@@ -368,7 +368,7 @@ export function dayInfo(p, date, exactInstant = false) {
     { hits, points, phase, retro } = snap;
   const lead = hits.find((h) => h.body === "Moon" && h.orb < 2.5) || hits[0];
   const body = lead?.body || "Moon";
-  const [theme, focus, warning, quote, yes, no, brief] = topics[body];
+  const [theme, focus, warning, quote, , , brief] = topics[body];
   const cautious = lead?.weight < 0;
   const lunar = [
     ["Trust your instincts", "initiative", "rushing in"],
@@ -463,16 +463,6 @@ export function dayInfo(p, date, exactInstant = false) {
       brief +
       " " +
       (finish[lead?.label] || "Take it one step at a time."),
-    yes: [
-      yes,
-      scores[2] >= 68 ? "Check in with a friend" : "Ask for space",
-      scores[1] >= 68 ? "Take a walk" : "Rest between tasks",
-    ],
-    no: [
-      no,
-      scores[0] >= 68 ? "Impulse buys" : "Budget guesswork",
-      retro ? "Unconfirmed dates" : "Late-night scrolling",
-    ],
   };
 }
 // Use the same strongest five contacts as the score. A single contact

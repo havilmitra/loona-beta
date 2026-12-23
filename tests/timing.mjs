@@ -137,3 +137,19 @@ assert.equal(last.nextLabel,"Early January");
 const offline = homeReading("invalid",middle,dayInfo(p,today));
 assert.ok(!offline.ai && offline.past && offline.today && offline.ahead);
 console.log("Local month boundaries, leap day and offline home readings passed");
+
+const { dailyTips } = await import("../daily-tips.mjs");
+const recent = [];
+for (let i=0;i<65;i++) {
+  const date = new Date(2027,2,i+1,1);
+  const info = dayInfo(p,date);
+  const picks = dailyTips(info,date);
+  date.setHours(23);
+  assert.deepEqual(dailyTips(info,date),picks);
+  const items = [...picks.yes,...picks.no];
+  assert.equal(new Set(items).size,6);
+  assert.ok(items.every(item => !recent.flat().includes(item)));
+  recent.push(items);
+  if(recent.length>7)recent.shift();
+}
+console.log("Daily tips stable within each date, no repeats in eight consecutive days");
