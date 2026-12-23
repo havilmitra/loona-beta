@@ -115,6 +115,13 @@ try {
   await t.getByText("Toronto, Ontario").waitFor();
   await t.getByText("48°F").waitFor();
   await t.locator(".localWeather").screenshot({path:"scratch/weather.png"});
+  const refreshWeather = t.getByRole("button",{name:"Refresh local weather"});
+  await t.route("https://api.bigdatacloud.net/**", r=>r.abort(), {times:1});
+  await refreshWeather.click();
+  await t.locator(".localWeather").getByText("Near Toronto").waitFor();
+  await t.route("https://api.bigdatacloud.net/**", r=>r.fulfill({json:{locality:"Downtown Toronto",principalSubdivision:"Ontario"}}), {times:1});
+  await refreshWeather.click();
+  await t.getByText("Downtown Toronto, Ontario").waitFor();
   await t.context().clearPermissions();
   await t.getByRole("button",{name:/Allow location|Try again/}).waitFor();
   assert.equal(await t.locator("nav").count(),0);

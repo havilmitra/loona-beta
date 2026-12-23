@@ -1,3 +1,4 @@
+import { cities } from "./cities";
 import { cosmicMatch, matchModes } from "./cosmic-match.mjs";
 import { dailyVibes } from "./daily-vibe.mjs";
 import { LocationAccess, Weather } from "./Weather";
@@ -1514,7 +1515,6 @@ function Profile({
     </>
   );
 }
-let db;
 function Place({ v, set }) {
   const [list, show] = useState<any[]>([]),
     [error, msg] = useState("");
@@ -1551,9 +1551,7 @@ function Place({ v, set }) {
             return;
           }
         }
-        db ??=
-          (window as any).loonaCities?.() ??
-          (await (await fetch("/cities.json")).json());
+        const db = await cities();
         const clean = (t) =>
           t
             .toLowerCase()

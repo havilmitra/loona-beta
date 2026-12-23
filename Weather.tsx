@@ -1,10 +1,11 @@
+import { nearbyPlace } from "./cities";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Cloud, CloudRain, CloudSun, MapPin, Moon, RefreshCw, Snowflake, Sun } from "lucide-react";
 import { Button } from "./button";
 
 type Point = { lat: number; lon: number };
 type Report = {
-  place:string; degrees:number; high:number; low:number; rain:number | null;
+  degrees:number; high:number; low:number; rain:number | null;
   code:number; daylight:boolean; sunrise:string; sunset:string; time:string;
 };
 const LocalWeather = createContext<{point:Point; refresh:()=>void; busy:boolean; error:string}>(null);
@@ -103,6 +104,7 @@ function conditions(code:number,day:boolean):[typeof Sun,string] {
 
 export function Weather() {
   const {point,refresh,busy,error} = useContext(LocalWeather);
+  const [place,setPlace] = useState("");
   const [report,setReport] = useState<Report>(null);
   const [failed,fail] = useState(false);
   const [loading,load] = useState(true);
@@ -113,8 +115,25 @@ export function Weather() {
     async function update(){
       load(true);
       fail(false);
-      const name = fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?"+coords+"&localityLanguage=en",{signal})
-        .then(r=>r.json()).then(r=>[r.city||r.locality,r.principalSubdivision].filter(Boolean).join(", ")).catch(()=>"");
+      setReport(null);
+      setPlace("");
+      async function locatePlace() {
+        let region = "";
+        try {
+          const r = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?"+coords+"&localityLanguage=en", {
+            signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(4500)]),
+          });
+          if (r.ok) {
+            const data = await r.json();
+            region = data.principalSubdivision?.trim() || data.countryName?.trim() || "";
+            const city = data.city?.trim() || data.locality?.trim();
+            if (city) return [...new Set([city,region].filter(Boolean))].join(", ");
+          }
+        } catch { /* Try the bundled GeoNames list. */ }
+        if (ctl.signal.aborted) return "";
+        return (await nearbyPlace(point).catch(()=>"")) || region;
+      }
+      void locatePlace().then(name => { if (!ctl.signal.aborted) setPlace(name); });
       try {
         const r = await fetch("https://api.open-meteo.com/v1/forecast?"+coords+
           "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&temperature_unit=fahrenheit&timezone=auto&forecast_days=1",{signal});
@@ -123,11 +142,10 @@ export function Weather() {
         const high=d.temperature_2m_max[0],low=d.temperature_2m_min[0];
         if(![high,low,c.temperature_2m,c.weather_code].every(Number.isFinite)) throw Error();
         if(ctl.signal.aborted) return;
-        setReport({place:"Current location",degrees:Math.round(c.temperature_2m),code:c.weather_code,
+        setReport({degrees:Math.round(c.temperature_2m),code:c.weather_code,
           daylight:!!c.is_day,high:Math.round(high),low:Math.round(low),
           rain:d.precipitation_probability_max?.[0],sunrise:d.sunrise?.[0]?.slice(-5),
           sunset:d.sunset?.[0]?.slice(-5),time:c.time.slice(-5)});
-        name.then(place=>{if(place && !ctl.signal.aborted) setReport(old=>({...old,place}));});
       } catch { if(!ctl.signal.aborted) fail(true); }
       finally { if(!ctl.signal.aborted) load(false); }
     }
@@ -137,7 +155,7 @@ export function Weather() {
   const [Icon,summary] = conditions(report?.code ?? 0,report?.daylight);
   return <article className="localWeather" aria-label="Local weather">
     <div className="between">
-      <strong><MapPin size={16}/>{report?.place || "Local weather"}</strong>
+      <strong><MapPin size={16}/>{place || "Local weather"}</strong>
       <button aria-label="Refresh local weather" disabled={busy||loading} onClick={refresh}><RefreshCw size={16}/></button>
     </div>
     {report && <>
@@ -149,7 +167,7 @@ export function Weather() {
         {report.sunrise && <span>Sunrise <b>{report.sunrise}</b></span>}
         {report.sunset && <span>Sunset <b>{report.sunset}</b></span>}
       </div>
-      <small>{failed || error ? "Last available" : "Local time"} · {report.time} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
+      <small>{failed || error ? "Last available" : "Local time"} · {report.time} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>{place.startsWith("Near ") && " · GeoNames CC BY 4.0"}</small>
     </>}
     <div role="status">{busy || loading ? "Updating weather…" : error || (failed ? "Weather unavailable. Tap refresh to retry." : "")}</div>
   </article>;
